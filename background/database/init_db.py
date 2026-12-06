@@ -1,31 +1,38 @@
 
-import sqlite3
-from pathlib import Path
+from .connection import get_connection
 
-# 設定資料庫路徑
-db_path = Path(__file__).resolve().parent / "smarthydroponics.db"
 
-# 建立資料庫連線
-conn = sqlite3.connect(db_path)
+def init_db():
+    """初始化資料庫及感測器資料表。"""
 
-# 建立游標
-cursor = conn.cursor()
+    # 建立資料庫連線
+    conn = get_connection()
 
-# 建立感測器資料表
-cursor.execute("""
-    CREATE TABLE IF NOT EXISTS sensor_data (
-        id INTEGER PRIMARY KEY,
-        temperature REAL,
-        humidity REAL,
-        created_at TEXT DEFAULT CURRENT_TIMESTAMP
-    )
-""")
+    try:
+        # 建立游標
+        cursor = conn.cursor()
 
-# 提交交易
-conn.commit()
+        # 建立感測器資料表
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS sensor_data (
+                id INTEGER PRIMARY KEY,
+                temperature REAL,
+                humidity REAL,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
 
-print("資料庫連接成功！")
-print("sensor_data 資料表建立完成！")
+        # 提交交易
+        conn.commit()
 
-# 關閉資料庫連線
-conn.close()
+        print("資料庫連接成功！")
+        print("sensor_data 資料表建立完成！")
+
+    finally:
+        # 確保資料庫連線被關閉
+        conn.close()
+
+
+# 以模組方式執行時初始化資料庫
+if __name__ == "__main__":
+    init_db()
