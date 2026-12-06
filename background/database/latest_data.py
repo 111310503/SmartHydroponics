@@ -1,14 +1,10 @@
 
-import sqlite3
-from pathlib import Path
-
-# 設定資料庫路徑
-db_path = Path(__file__).resolve().parent / "smarthydroponics.db"
+from .connection import get_connection
 
 
 def get_latest_data():
     # 建立資料庫連線
-    conn = sqlite3.connect(db_path)
+    conn = get_connection()
 
     try:
         cursor = conn.cursor()
