@@ -1,0 +1,81 @@
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif;
+    /* 魚菜共生主題：水藍到嫩綠的漸層背景 */
+    background: linear-gradient(135deg, #e0f7fa 0%, #e8f5e9 100%);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 40px 20px;
+    color: #2c3e50;
+}
+
+/* 標題 / 目錄列背景設計 */
+h1 {
+    width: 100%;
+    max-width: 1300px;
+    background: linear-gradient(90deg, #00796b, #2e7d32);
+    color: #ffffff;
+    text-align: left;
+    padding: 20px;
+    border-radius: 12px;
+    font-size: 1.8rem;
+    letter-spacing: 3px;
+    box-shadow: 0 4px 12px rgba(0, 121, 107, 0.2);
+    margin-bottom: 30px;
+}
+
+/* data-container 四宮格卡片排版 */
+.data-container {
+    width: 100%;
+    max-width: 900px;
+    grid-template-columns: repeat(5, 1fr);
+    display: grid;
+    gap: 20px;
+}
+
+/* 數據項目卡片樣式（溫溼度、水位、水質、光照） */
+.data-container p {
+    background-color: #ffffff;
+    padding: 35px 20px;
+    border-radius: 12px;
+    text-align: center;
+    font-size: 1.25rem;
+    font-weight: bold;
+    color: #00695c;
+    border-top: 5px solid #26a69a;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.06);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+
+/* 後端狀態顯示列 */
+#result {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: calc(100% - 40px);
+    max-width: 1300px;
+    padding: 15px 20px;
+    background-color: rgba(255, 255, 255, 0.95);
+    border: 1px solid #b2dfdb;
+    border-radius: 8px;
+    text-align: left;
+    font-size: 1rem;
+    color: #37474f;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+/* 手機或窄螢幕自動改為單欄排列 */
+@media (max-width: 520px) {
+    .data-container {
+        grid-template-columns: 1fr;
+    }
+}
