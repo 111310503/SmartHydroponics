@@ -10,24 +10,153 @@
 <body>
     <h1>魚菜共生</h1>
     <div class="data-container">
-        <p>溫溼度</p>
-        <p>水位</p>
-        <p>水質</p>
-        <p>光照</p>
+        <div class="card">
+            <div class="label">🌡️ 環境溫度</div>
+            <div class="value">
+                <span id ="air_temp">--</span>
+                <span class="unit">°C</span>
+            </div>
+        </div>
+        <div class="card">
+            <div class="label">💧濕度</div>
+            <div class="value">
+                <span id="humidity">--</span>
+                <span class="unit">%</span>
+            </div>
+        </div>
+        <div class="card">
+            <div class="label">🌊水溫</div>
+            <div class="value">
+                <span id="water_temp">--</span>
+                <span class="unit">°C</span>
+            </div>
+        </div>
+        <div class="card">
+            <div class="label">💦水位</div>
+            <div class="value">
+                <span id ="level">--</span>
+            </div>
+        </div>
+            <div class="card">
+            <div class="label">⚡ 營養液 EC</div>
+                <div class="value"><span id="ec">--</span><span class="unit">mS/cm</span></div>
+        </div>
+        <div class="card">
+            <div class="label">🧪酸鹼值</div>
+            <div class="value">
+                <span id="ph">--</span>
+                <span class="unit">pH</span>
+            </div>
+        </div>
+        <div class="card">
+            <div class="label">💡光照強度</div>
+            <div class="value">
+                <span id="light">--</span>
+                <span class="unit">lux</span>
+            </div>
+        </div>
+        <div class="card">
+            <div class="label">💡燈光狀態</div>
+            <div class="value">
+                <span id="light_on">--</span>
+            </div>
+        </div>
     </div>
+    <div class="chart-box">
+    <h2 class="chart-title">
+        <select id="metric">
+            <option value="air_temp">環境溫度 (°C)</option>
+            <option value="humidity">環境濕度 (%)</option>
+            <option value="water_temp">水溫 (°C)</option>
+            <option value="ph">酸鹼值 (pH)</option>
+            <option value="ec">營養液 EC (mS/cm)</option>
+            <option value="light">光照 (lux)</option>
+        </select>
+        變化
+    </h2>
+    <div class="chart-wrap"><canvas id="tempChart"></canvas></div>
+</div>
     <p id="result">等待後端資料中...</p>
+    <!--引入表格-->
+    <!-- Chart.js 要放在你自己的 script 之前 -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1"></script>
 
-    <!-- JavaScript 保持不變 -->
-    <script>
-        fetch('http://127.0.0.1:8080/api/data')
-            .then(response => response.json())
-            .then(data => {
-                document.getElementById('result').innerText = data.message;
-            })
-            .catch(error => {
-                console.error('發生錯誤:', error);
-                document.getElementById('result').innerText = '連線失敗，請檢查後端是否啟動';
-            });
-    </script>
+<script>
+const API_HISTORY = 'http://127.0.0.1:8080/api/data/history?limit=50';// 看 app.py
+const DIGITS  = { air_temp: 1, humidity: 0, water_temp: 1, ph: 1, ec: 1, light: 0 };
+
+const fmt = (v, d) => (v === null || v === undefined) ? '--' : Number(v).toFixed(d);
+const shortTime = s => s ? s.slice(11, 16) : '';
+
+// 圖表(折線圖)
+const chart = new Chart(document.getElementById('tempChart'), {
+    type: 'line',
+    data: { labels: [], datasets: [{
+        data: [], borderColor: '#26a69a',
+        backgroundColor: 'rgba(38,166,154,0.15)',
+        borderWidth: 2, tension: 0.3, fill: true, spanGaps: true
+    }]},
+    options: { responsive: true, maintainAspectRatio: false,
+               plugins: { legend: { display: false } } }
+});
+
+let rows = [];
+
+function drawChart() {
+    const key = document.getElementById('metric').value;
+    chart.data.labels = rows.map(r => shortTime(r.created_at));
+    chart.data.datasets[0].data = rows.map(r => r[key]);
+    chart.update();
+}
+
+// 某欄位「最近一筆有值」的資料
+function lastValue(key) {
+    for (let i = rows.length - 1; i >= 0; i--) {
+        if (rows[i][key] !== null && rows[i][key] !== undefined) return rows[i][key];
+    }
+    return null;
+}
+
+function updateCards() {
+    for (const key in DIGITS) {
+        document.getElementById(key).textContent = fmt(lastValue(key), DIGITS[key]);
+    }
+    const lv = lastValue('level'), lo = lastValue('light_on');
+    document.getElementById('level').textContent    = lv === null ? '--' : (lv == 1 ? '正常' : '缺水');
+    document.getElementById('light_on').textContent = lo === null ? '--' : (lo == 1 ? '開啟' : '關閉');
+}
+
+function load() {
+    fetch(API_HISTORY)
+        .then(r => r.json())
+        .then(json => {
+            function findArray(o) {
+                if (Array.isArray(o)) return o;
+                if (o && typeof o === 'object') {
+                    for (const v of Object.values(o)) {
+                        const r = findArray(v);
+                        if (r) return r;
+                    }
+                }
+                return null;
+            }
+            const list = findArray(json) || [];
+            rows = list.slice().sort((a, b) => a.id - b.id);
+            updateCards();
+            drawChart();
+            document.getElementById('result').innerText =
+                `已連線,共 ${rows.length} 筆資料`;
+        })
+        .catch(error => {
+            console.error('發生錯誤:', error);
+            document.getElementById('result').innerText = '連線失敗,請檢查後端是否啟動';
+        });
+}
+
+document.getElementById('metric').addEventListener('change', drawChart);
+load();
+setInterval(load, 5000);   // 每 5 秒更新
+</script>
+
 </body>
 </html>
