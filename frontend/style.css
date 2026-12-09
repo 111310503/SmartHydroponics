@@ -35,24 +35,39 @@ h1 {
 .data-container {
     width: 100%;
     max-width: 900px;
-    grid-template-columns: repeat(5, 1fr);
-    display: grid;
+    display: flex;
+    flex-wrap: wrap;      /* 放不下就換行 */
     gap: 20px;
 }
 
-/* 數據項目卡片樣式（溫溼度、水位、水質、光照） */
-.data-container p {
+.data-container .card {
+    flex: 1 1 calc((100% - 40px) / 3);
     background-color: #ffffff;
-    padding: 35px 20px;
+    padding: 20px;
     border-radius: 12px;
-    text-align: center;
-    font-size: 1.25rem;
-    font-weight: bold;
-    color: #00695c;
+    text-align: left;
     border-top: 5px solid #26a69a;
     box-shadow: 0 4px 10px rgba(0, 0, 0, 0.06);
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
+
+.card .label {
+    font-size: 0.95rem;
+    color: #607d8b;
+    margin-bottom: 10px;
+}
+
+.card .value {
+    font-size: 2rem;
+    font-weight: bold;
+    color: #00695c;
+}
+
+.card .unit {
+    font-size: 0.9rem;
+    font-weight: normal;
+    color: #78909c;
+    margin-left: 6px;
+}       
 
 
 /* 後端狀態顯示列 */
@@ -78,4 +93,24 @@ h1 {
     .data-container {
         grid-template-columns: 1fr;
     }
+}
+.chart-box {
+    width: 100%;
+    max-width: 900px;          /* 與 .data-container 一致 */
+    margin-top: 30px;
+    background: #ffffff;
+    padding: 20px;
+    border-radius: 12px;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.06);
+}
+
+.chart-title {
+    font-size: 1.1rem;
+    color: #00695c;
+    margin-bottom: 15px;
+}
+
+.chart-wrap {
+    position: relative;
+    height: 320px;             /* 圖表高度由這裡控制 */
 }

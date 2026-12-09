@@ -16,8 +16,10 @@ class TestAPI(unittest.TestCase):
 
         mock_data = {
             "id": 1,
+            "pH": 6.5,
             "temperature": 25.5,
             "humidity": 72.3,
+            "height": 10.0,
             "created_at": "2026-12-04 12:00:00"
         }
 
@@ -64,14 +66,18 @@ class TestAPI(unittest.TestCase):
         mock_data = [
             {
                 "id": 2,
+                "pH": 7.0,
                 "temperature": 27.5,
                 "humidity": 78.2,
+                "height": 10.0,
                 "created_at": "2026-12-06 12:00:00"
             },
             {
                 "id": 1,
+                "pH": 6.5,
                 "temperature": 25.5,
                 "humidity": 72.3,
+                "height": 10.0,
                 "created_at": "2026-12-06 11:00:00"
             }
         ]
@@ -184,37 +190,37 @@ class TestAPI(unittest.TestCase):
 
             mock_get.assert_called_once_with(10)
 
-    # TC009：正常新增感測器資料
+        # TC009：正常新增感測器資料
     def test_post_normal_data(self):
 
-        payload = {
-            "temperature": 27.5,
-            "humidity": 78.2
-        }
+        payload = {"water_temp": 27.5, "humidity": 78.2}
 
-        with patch(
-            'app.insert_data',
-            return_value=100
-        ) as mock_insert:
+        with patch('app.insert_data', return_value=100) as mock_insert:
 
-            response = self.client.post(
-                '/api/data',
-                json=payload
-            )
+            response = self.client.post('/api/data', json=payload)
 
             self.assertEqual(response.status_code, 201)
-
             self.assertEqual(
                 response.get_json(),
-                {
-                    "message": "感測器資料新增成功",
-                    "id": 100
-                }
+                {"message": "感測器資料新增成功", "id": 100}
             )
+            mock_insert.assert_called_once_with(payload)
 
-            mock_insert.assert_called_once_with(
-                27.5, 78.2
-            )
+
+    # TC009-2：多欄位資料
+    def test_post_full_data(self):
+
+        payload = {
+            "water_temp": 24.5, "air_temp": 27.1, "humidity": 65.0,
+            "ec": 1.8, "ph": 6.2, "level": 1, "light": 820.0, "light_on": 1
+        }
+
+        with patch('app.insert_data', return_value=101) as mock_insert:
+
+            response = self.client.post('/api/data', json=payload)
+
+            self.assertEqual(response.status_code, 201)
+            mock_insert.assert_called_once_with(payload)
 
 
     # TC010：JSON 格式錯誤
@@ -229,36 +235,27 @@ class TestAPI(unittest.TestCase):
             )
 
             self.assertEqual(response.status_code, 400)
-
             self.assertEqual(
                 response.get_json()["message"],
                 "請提供有效的 JSON 物件"
             )
-
             mock_insert.assert_not_called()
 
 
     # TC011：缺少必要欄位
     def test_post_missing_field(self):
 
-        payload = {
-            "temperature": 27.5
-        }
-
         with patch('app.insert_data') as mock_insert:
 
             response = self.client.post(
-                '/api/data',
-                json=payload
+                '/api/data', json={"water_temp": 27.5}
             )
 
             self.assertEqual(response.status_code, 400)
-
             self.assertEqual(
                 response.get_json()["message"],
-                "缺少 temperature 或 humidity 欄位"
+                "缺少 humidity 欄位"
             )
-
             mock_insert.assert_not_called()
 
 
@@ -266,64 +263,44 @@ class TestAPI(unittest.TestCase):
     def test_post_invalid_type(self):
 
         test_cases = [
-            {"temperature": "27.5", "humidity": 78.2},
-            {"temperature": True, "humidity": 78.2},
-            {"temperature": 27.5, "humidity": None}
+            ({"water_temp": "27.5", "humidity": 78.2}, "water_temp 必須為數字"),
+            ({"water_temp": True, "humidity": 78.2}, "water_temp 必須為數字"),
+            ({"water_temp": 27.5, "humidity": None}, "缺少 humidity 欄位"),
+            ({"water_temp": 27.5, "humidity": 70, "level": 0.5}, "level 必須為整數"),
         ]
 
-        for payload in test_cases:
+        for payload, message in test_cases:
 
             with self.subTest(payload=payload):
 
-                with patch(
-                    'app.insert_data'
-                ) as mock_insert:
+                with patch('app.insert_data') as mock_insert:
 
-                    response = self.client.post(
-                        '/api/data',
-                        json=payload
-                    )
+                    response = self.client.post('/api/data', json=payload)
 
-                    self.assertEqual(
-                        response.status_code, 400
-                    )
-
-                    self.assertEqual(
-                        response.get_json()["message"],
-                        "溫度與濕度必須為數字"
-                    )
-
+                    self.assertEqual(response.status_code, 400)
+                    self.assertEqual(response.get_json()["message"], message)
                     mock_insert.assert_not_called()
 
 
-    # TC013：溫度超出範圍
-    def test_post_invalid_temperature(self):
+    # TC013：水溫超出範圍
+    def test_post_invalid_water_temp(self):
 
-        for temperature in [-11, 101]:
+        for water_temp in [-11, 101]:
 
-            with self.subTest(temperature=temperature):
+            with self.subTest(water_temp=water_temp):
 
-                with patch(
-                    'app.insert_data'
-                ) as mock_insert:
+                with patch('app.insert_data') as mock_insert:
 
                     response = self.client.post(
                         '/api/data',
-                        json={
-                            "temperature": temperature,
-                            "humidity": 78.2
-                        }
+                        json={"water_temp": water_temp, "humidity": 78.2}
                     )
 
-                    self.assertEqual(
-                        response.status_code, 400
-                    )
-
+                    self.assertEqual(response.status_code, 400)
                     self.assertEqual(
                         response.get_json()["message"],
-                        "溫度必須介於 -10 到 100"
+                        "water_temp 必須介於 -10 到 100"
                     )
-
                     mock_insert.assert_not_called()
 
 
@@ -334,59 +311,76 @@ class TestAPI(unittest.TestCase):
 
             with self.subTest(humidity=humidity):
 
-                with patch(
-                    'app.insert_data'
-                ) as mock_insert:
+                with patch('app.insert_data') as mock_insert:
 
                     response = self.client.post(
                         '/api/data',
-                        json={
-                            "temperature": 27.5,
-                            "humidity": humidity
-                        }
+                        json={"water_temp": 27.5, "humidity": humidity}
                     )
 
-                    self.assertEqual(
-                        response.status_code, 400
-                    )
-
+                    self.assertEqual(response.status_code, 400)
                     self.assertEqual(
                         response.get_json()["message"],
-                        "濕度必須介於 0 到 100"
+                        "humidity 必須介於 0 到 100"
                     )
-
                     mock_insert.assert_not_called()
+
+
+    # TC014-2：pH 超出範圍
+    def test_post_invalid_ph(self):
+
+        with patch('app.insert_data') as mock_insert:
+
+            response = self.client.post(
+                '/api/data',
+                json={"water_temp": 27.5, "humidity": 70, "ph": 99}
+            )
+
+            self.assertEqual(response.status_code, 400)
+            self.assertEqual(
+                response.get_json()["message"],
+                "ph 必須介於 0 到 14"
+            )
+            mock_insert.assert_not_called()
+
+
+    # TC014-3：未定義欄位
+    def test_post_unknown_field(self):
+
+        with patch('app.insert_data') as mock_insert:
+
+            response = self.client.post(
+                '/api/data',
+                json={"water_temp": 27.5, "humidity": 70, "foo": 1}
+            )
+
+            self.assertEqual(response.status_code, 400)
+            self.assertIn("未定義的欄位", response.get_json()["message"])
+            mock_insert.assert_not_called()
 
 
     # TC015：資料庫寫入異常
     def test_post_database_error(self):
 
+        payload = {"water_temp": 27.5, "humidity": 78.2}
+
         with patch(
             'app.insert_data',
-            side_effect=sqlite3.OperationalError(
-                "模擬資料庫寫入異常"
-            )
+            side_effect=sqlite3.OperationalError("模擬資料庫寫入異常")
         ) as mock_insert:
 
-            response = self.client.post(
-                '/api/data',
-                json={
-                    "temperature": 27.5,
-                    "humidity": 78.2
-                }
-            )
+            response = self.client.post('/api/data', json=payload)
 
             self.assertEqual(response.status_code, 500)
-
             self.assertEqual(
                 response.get_json()["message"],
                 "資料庫寫入失敗"
             )
-
-            mock_insert.assert_called_once_with(
-                27.5, 78.2
-            )
+            mock_insert.assert_called_once_with(payload)
 
 
 if __name__ == '__main__':
     unittest.main()
+
+
+    

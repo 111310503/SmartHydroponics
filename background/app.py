@@ -11,6 +11,8 @@ from database.insert_data import insert_data
 from validators import validate_sensor_data, validate_limit
 
 
+
+
 app = Flask(__name__)
 
 # 允許前端跨來源存取資料
@@ -81,7 +83,7 @@ def add_data():
     try:
         data = request.get_json(silent=True)
 
-        temperature, humidity = validate_sensor_data(data)
+        validated = validate_sensor_data(data)
 
     except ValueError as e:
         return jsonify({
@@ -90,7 +92,7 @@ def add_data():
 
     # 寫入資料庫
     try:
-        data_id = insert_data(temperature, humidity)
+        data_id = insert_data(validated)
 
         return jsonify({
             "message": "感測器資料新增成功",

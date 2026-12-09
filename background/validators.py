@@ -1,42 +1,43 @@
-
-# 感測器數值範圍
-MIN_TEMPERATURE = -10
-MAX_TEMPERATURE = 100
-
-MIN_HUMIDITY = 0
-MAX_HUMIDITY = 100
+from database.schema import SENSOR_FIELDS
 
 
-def validate_sensor_data(data: dict) -> tuple[float, float]:
-    """驗證感測器資料，回傳溫度與濕度。"""
+def validate_sensor_data(data: object) -> dict:
+    """驗證感測器資料，回傳通過驗證的欄位字典。"""
 
     # 驗證 JSON 格式
     if not isinstance(data, dict):
         raise ValueError("請提供有效的 JSON 物件")
 
-    # 驗證必要欄位
-    if "temperature" not in data or "humidity" not in data:
-        raise ValueError("缺少 temperature 或 humidity 欄位")
+    # 不允許未定義的欄位
+    unknown = set(data) - set(SENSOR_FIELDS)
+    if unknown:
+        raise ValueError(f"未定義的欄位：{', '.join(sorted(unknown))}")
 
-    temperature = data["temperature"]
-    humidity = data["humidity"]
+    result = {}
 
-    # 驗證資料型別
-    if (
-        type(temperature) not in (int, float)
-        or type(humidity) not in (int, float)
-    ):
-        raise ValueError("溫度與濕度必須為數字")
+    for name, spec in SENSOR_FIELDS.items():
+        value = data.get(name)  # 用 get，沒傳不會拋 KeyError
 
-    # 驗證溫度範圍
-    if not MIN_TEMPERATURE <= temperature <= MAX_TEMPERATURE:
-        raise ValueError("溫度必須介於 -10 到 100")
+        # 缺值處理
+        if value is None:
+            if spec["required"]:
+                raise ValueError(f"缺少 {name} 欄位")
+            continue  # 選填欄位沒給就略過，資料庫存 NULL
 
-    # 驗證濕度範圍
-    if not MIN_HUMIDITY <= humidity <= MAX_HUMIDITY:
-        raise ValueError("濕度必須介於 0 到 100")
+        # 驗證資料型別（用 type 而不是 isinstance，才能擋掉 True / False）
+        if spec["type"] == "INTEGER":
+            if type(value) is not int:
+                raise ValueError(f"{name} 必須為整數")
+        elif type(value) not in (int, float):
+            raise ValueError(f"{name} 必須為數字")
 
-    return float(temperature), float(humidity)
+        # 驗證範圍
+        if not spec["min"] <= value <= spec["max"]:
+            raise ValueError(f"{name} 必須介於 {spec['min']} 到 {spec['max']}")
+
+        result[name] = float(value) if spec["type"] == "REAL" else value
+
+    return result
 
 
 def validate_limit(raw_limit: str) -> int:
