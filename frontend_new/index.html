@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Iot智慧水培塔監測系統</title>
+  <link rel="stylesheet" href="css/layout.css">
+</head>
+<body>
+  <header class="topbar">
+    <button id="menuBtn" class="icon-btn menu-btn" aria-label="開啟選單">☰</button>
+    <a href="#/home" class="brand">🌱 Iot智慧水培塔監測系統</a>
+    <button id="aiBtn" class="ai-btn" aria-expanded="false">🤖 AI</button>
+  </header>
+
+  <nav id="sidebar" class="sidebar">
+    <a href="#/home"  data-route="home"> 首頁</a>
+    <a href="#/live"  data-route="live"> 實時影像監測</a>
+    <a href="#/daily" data-route="daily"> 每日紀錄</a>
+    <a href="#/chart" data-route="chart"> 數據折線圖</a>
+    <a href="#/about" data-route="about"> 關於我們</a>
+  </nav>
+  <div id="backdrop" class="backdrop"></div>
+
+  <main id="view" class="view"></main>
+
+  <aside id="chatPanel" class="chat" aria-hidden="true">
+    <div class="chat-head">
+      <strong> AI 助理</strong>
+      <span>
+        <button id="chatClear" class="icon-btn" title="清除對話">🗑</button>
+        <button id="chatClose" class="icon-btn" title="關閉">✕</button>
+      </span>
+    </div>
+    <div id="chatLog" class="chat-log"></div>
+    <form id="chatForm" class="chat-form">
+      <input id="chatInput" type="text" placeholder="輸入問題…" autocomplete="off">
+      <button id="chatSend" type="submit">送出</button>
+    </form>
+  </aside>
+
+  <script src="lib/chart.umd.js"></script>
+  <script>
+    // 本地沒有 Chart.js 時，退回 CDN（Pi 沒外網時請把檔案放進 lib/）
+    if (!window.Chart) {
+      document.write('<script src="https://cdn.jsdelivr.net/npm/chart.js@4"><\/script>');
+    }
+  </script>
+  <script src="js/common.js"></script>
+  <script src="js/views/home.js"></script>
+  <script src="js/views/live.js"></script>
+  <script src="js/views/daily.js"></script>
+  <script src="js/views/chart.js"></script>
+  <script src="js/views/about.js"></script>
+  <script src="js/chat.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

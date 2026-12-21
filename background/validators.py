@@ -1,4 +1,6 @@
-from database.schema import SENSOR_FIELDS
+from datetime import datetime
+
+from database.schema import SENSOR_FIELDS, ALERT_RANGES
 
 
 def validate_sensor_data(data: object) -> dict:
@@ -53,3 +55,35 @@ def validate_limit(raw_limit: str) -> int:
         raise ValueError("limit 必須介於 1 到 1000")
 
     return limit
+
+def validate_date(raw: str | None) -> str:
+    """驗證日期，格式 YYYY-MM-DD。"""
+
+    if not raw:
+        raise ValueError("缺少 date 參數")
+
+    try:
+        return datetime.strptime(raw, "%Y-%m-%d").strftime("%Y-%m-%d")
+    except ValueError:
+        raise ValueError("date 格式應為 YYYY-MM-DD") from None
+
+
+def validate_month(raw: str | None) -> str:
+    """驗證月份，格式 YYYY-MM。"""
+
+    if not raw:
+        raise ValueError("缺少 month 參數")
+
+    try:
+        return datetime.strptime(raw, "%Y-%m").strftime("%Y-%m")
+    except ValueError:
+        raise ValueError("month 格式應為 YYYY-MM") from None
+
+
+def validate_metric(raw: str | None) -> str:
+    """驗證異常查詢的指標，必須是 ALERT_RANGES 裡定義的欄位。"""
+
+    if raw is None or raw not in ALERT_RANGES:
+        raise ValueError(f"metric 必須是 {', '.join(ALERT_RANGES)} 其中之一")
+
+    return raw
