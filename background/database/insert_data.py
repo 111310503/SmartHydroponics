@@ -40,15 +40,7 @@ def insert_data(data: dict) -> int:
 
 # 以模組方式執行時進行測試
 if __name__ == "__main__":
-    data_id = insert_data({
-        "water_temp": 24.5,
-        "air_temp": 27.1,
-        "humidity": 65.0,
-        "ec": 1.8,
-        "ph": 6.2,
-        "level": 1,
-        "light": 820,
-        "light_on": 1,
-    })
+    data_id = insert_data({"air_temp": 27.1, "humidity": 65.0})
+
     print("感測器資料新增成功！")
     print(f"資料編號：{data_id}")

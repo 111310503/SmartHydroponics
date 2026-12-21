@@ -6,7 +6,6 @@
 
 body {
     font-family: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif;
-    /* 魚菜共生主題：水藍到嫩綠的漸層背景 */
     background: linear-gradient(135deg, #e0f7fa 0%, #e8f5e9 100%);
     min-height: 100vh;
     display: flex;
@@ -16,7 +15,6 @@ body {
     color: #2c3e50;
 }
 
-/* 標題 / 目錄列背景設計 */
 h1 {
     width: 100%;
     max-width: 1300px;
@@ -31,12 +29,11 @@ h1 {
     margin-bottom: 30px;
 }
 
-/* data-container 四宮格卡片排版 */
 .data-container {
     width: 100%;
     max-width: 900px;
     display: flex;
-    flex-wrap: wrap;      /* 放不下就換行 */
+    flex-wrap: wrap;      
     gap: 20px;
 }
 
@@ -70,7 +67,7 @@ h1 {
 }       
 
 
-/* 後端狀態顯示列 */
+
 #result {
     position: fixed;
     bottom: 20px;
@@ -88,7 +85,7 @@ h1 {
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
 }
 
-/* 手機或窄螢幕自動改為單欄排列 */
+
 @media (max-width: 520px) {
     .data-container {
         grid-template-columns: 1fr;
@@ -96,7 +93,7 @@ h1 {
 }
 .chart-box {
     width: 100%;
-    max-width: 900px;          /* 與 .data-container 一致 */
+    max-width: 900px;          
     margin-top: 30px;
     background: #ffffff;
     padding: 20px;
@@ -112,5 +109,5 @@ h1 {
 
 .chart-wrap {
     position: relative;
-    height: 320px;             /* 圖表高度由這裡控制 */
+    height: 320px;             
 }
