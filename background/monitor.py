@@ -57,6 +57,7 @@ def lamp_update():
 
 @monitor.route('/')
 @monitor.route('/tablet')
+@monitor.route('/mobile', strict_slashes=False)
 def home():
     return send_from_directory(WEB, 'index.html')
 

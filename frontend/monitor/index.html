@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#075851">
 <title>養成蔗｜環境與水質監控</title>
@@ -24,8 +24,17 @@
 <button id="overview" aria-pressed="true">監控總覽</button>
 <button id="history" aria-pressed="false">歷史紀錄</button>
 <a id="mode" href="/tablet">平板模式</a>
+<a id="phoneMode" href="/mobile">手機版</a>
+<button id="phoneToday" aria-haspopup="dialog">今日農曆</button>
 <button id="full" hidden>全螢幕</button>
 </nav></header>
+<nav id="phoneBar" aria-label="手機功能">
+  <button id="phoneHome" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10L12 3L21 10V21H15V14H9V21H3Z"/></svg>監控</button>
+  <button id="phoneCalendar" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6H21V21H3ZM3 11H21M8 3V8M16 3V8M8 15H9M14 15H15"/></svg>農民曆</button>
+  <button id="phoneWater" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C10 6 4 11 4 15A8 8 0 0 0 20 15C20 11 14 6 12 2ZM9 15H15M12 12V18"/></svg>回報水質</button>
+  <button id="phoneAI" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15Q1 3 21 4Q21 23 8 19M3 22L15 10"/></svg>AI 分析</button>
+  <button id="phoneHistory" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5V10H8M3 10A9 9 0 1 1 4 17M12 7V13L16 15"/></svg>歷史</button>
+</nav>
 <main>
 <div id="notice" role="status"></div>
 <div id="dashboard">
@@ -161,10 +170,10 @@
 <form id="form">
 <h2 id="title">回報水質</h2><small>請依 WSensor EZ9902 顯示的讀值與單位填寫。</small>
 <label>量測時間<input type="datetime-local" name="measured_at" required></label>
-<label for="ec">電導度 EC</label><div class="pair">
-<input id="ec" name="ec" type="number" inputmode="decimal" min="0" step="any" required>
+<label for="ecInput">電導度 EC</label><div class="pair">
+<input id="ecInput" name="ec" type="number" inputmode="decimal" min="0" step="any" required>
 <select name="ec_unit" aria-label="電導度單位"><option value="uS/cm">µS/cm</option><option value="mS/cm">mS/cm</option></select></div>
-<div class="pair"><label>水溫 °C<input name="water_temperature" type="number" min="-20" max="100" step="any" required></label>
+<div class="pair"><label>水溫 °C<input name="water_temperature" type="number" inputmode="decimal" min="-20" max="100" step="any" required></label>
 <label>酸鹼值 pH<input name="ph" type="number" inputmode="decimal" min="0" max="14" step="any" required></label></div>
 <label>備註（選填）<input name="note" maxlength="200"></label>
 <label>回報代碼<input type="password" name="code" autocomplete="off" required></label>

@@ -224,3 +224,71 @@ h2{font-size:18px}
   .viewMonth{font-size:14px}
   .dateTile{min-width:46px}
 }
+#phoneBar,#phoneToday{display:none}
+.phone{--inset:max(12px,env(safe-area-inset-left),env(safe-area-inset-right));-webkit-text-size-adjust:100%}
+.phone header{padding-top:env(safe-area-inset-top);border-bottom:1px solid #dfe9df}
+.phone header nav,.phone main{width:calc(100% - 2 * var(--inset));max-width:540px}
+.phone header nav{height:62px;flex-wrap:nowrap;padding:0}
+.phone header nav>*:not(.brand):not(#phoneToday){display:none}
+.phone .brand{font-size:21px;gap:8px;padding:0;margin:0}
+.phone #phoneToday{display:block;margin-left:auto;background:#e8f4e9;font-size:14px;color:#066956;padding:8px 13px}
+.phone #phoneBar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:fixed;z-index:10;bottom:0;left:0;width:100%;height:auto;gap:2px;background:white;border-top:1px solid #dbe8df;box-shadow:0 -4px 18px #07382d0b;padding:6px max(var(--inset), (100% - 540px)/2) calc(6px + env(safe-area-inset-bottom))}
+.phone #phoneBar button{padding:5px 0;display:grid;justify-items:center;gap:3px;align-content:center;font-size:13px;line-height:1.4;min-height:55px;color:#42645b;touch-action:manipulation}
+.phone #phoneBar button[aria-pressed=true]{background:#dcf4e6;color:#026752}
+.phone #phoneBar svg{width:23px;height:23px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.phone #phoneWater{color:#007763}
+.phone main{padding:12px 0 calc(92px + env(safe-area-inset-bottom))}
+.phone .hero{padding:16px;border-radius:16px}
+.phone .eyebrow{font-size:10px;margin:0}
+.phone h1{font-size:23px}
+.phone h2{font-size:18px;flex-shrink:0}
+.phone #sync{font-size:13px;margin-top:3px}
+.phone .workspace{margin-top:12px;display:block}
+.phone .analysis,.phone.analysisOnly .sensors,.phone.analysisOnly .hero,.phone.analysisOnly #dashboard>.panel{display:none}
+.phone.analysisOnly .analysis{display:block;padding:15px;overflow-wrap:anywhere}
+.phone.analysisOnly .workspace{margin:0}
+.phone .angle{min-height:122px}
+.phone #calendarOpen{padding:10px;gap:9px}
+.phone .calendarText{display:grid;font-size:13px;gap:0}
+.phone .calendarText b{font-size:17px}
+.phone .calendarText small{font-size:12px}
+.phone .viewMonth{font-size:13px}
+.phone .towerPanel{padding:10px;gap:10px;margin-top:12px}
+.phone #tower{flex-basis:39%}
+.phone .lampControls{padding:0}
+.phone .lampModes{margin:6px 0 0}
+.phone .lampModes button{font-size:14px;padding:6px 0;min-height:44px;flex:1}
+.phone #lampStatus{font-size:13px;min-height:0}
+.phone #lampSwitch{min-height:46px}
+.phone .heading{margin:18px 0 9px;gap:6px}
+.phone .analysis .heading,.phone .panel .heading{margin-top:0}
+.phone .workspace .grid{gap:6px}
+.phone .workspace article{display:flex;padding:10px 7px;gap:5px;border-radius:14px}
+.phone .workspace article svg{position:static;width:31px;padding:6px}
+.phone .workspace article>div{font-size:13px}
+.phone .workspace article>div>div{margin:3px 0 0}
+.phone .workspace strong{font-size:clamp(20px,5.8vw,28px);display:block}
+.phone small,.phone #envTime{font-size:12px}
+.phone #envTime{text-align:right}
+.phone .panel{padding:12px;margin-top:16px}
+.phone input,.phone select{font-size:16px;padding:9px;max-width:100%;min-width:0}
+.phone dialog{max-height:94dvh;padding:15px;overscroll-behavior:contain}
+.phone dialog .pair{gap:8px}
+.phone #albumPick{font-size:14px}
+.phone #photoTitle{font-size:17px;color:white}
+.phone #records .scroll{padding:0;background:none;border:none;box-shadow:none}
+.phone #records table,.phone #records tbody{display:block}
+.phone #records thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.phone #records tr{display:grid;padding:12px;background:white;border:1px solid #dce7e4;border-radius:15px;margin-bottom:10px}
+.phone #records td{display:flex;justify-content:space-between;gap:10px;padding:6px 0;font-weight:600;white-space:normal;overflow-wrap:anywhere;text-align:right;font-size:15px}
+.phone #records td[data-label]::before{content:attr(data-label);font-weight:400;flex:none;color:#506e65}
+.phone #records td:first-child{color:#076452}
+.phone #records td:last-child{border:0}
+@media(max-width:360px){
+  .phone .lampModes button{font-size:13px}
+  .phone .viewMonth{font-size:0}
+  .phone .viewMonth::after{content:'›';font-size:22px}
+  .phone #phoneBar button{font-size:12px}
+  .phone .monthGrid button{min-height:44px}
+  .phone .primary{font-size:13px;padding:10px 7px}
+}

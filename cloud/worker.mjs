@@ -141,7 +141,7 @@ export default {
     if (request.method !== 'GET' && request.method !== 'HEAD') return error('不支援的操作',405);
     if (path === '/api/dashboard') return dashboard(env.DB);
     if (path === '/api/history') return history(env.DB,url.searchParams);
-    const file = ['/', '/tablet','/tablet/'].includes(path) ? '/index.html' : path;
+    const file = ['/', '/tablet','/tablet/','/mobile','/mobile/'].includes(path) ? '/index.html' : path;
     if (file.startsWith('/icon-') && file.endsWith('.png') && Object.hasOwn(assets,file)) {
       return new Response(Uint8Array.from(atob(assets[file]), c => c.charCodeAt(0)),
         {headers:{'Content-Type':'image/png','Cache-Control':'public,max-age=3600'}});

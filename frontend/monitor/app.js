@@ -1,5 +1,5 @@
 const el = id => document.getElementById(id);
-const tablet = location.pathname === '/tablet';
+const tablet = /^\/tablet\/?$/.test(location.pathname);
 const fields = {
   environment: [
     ['temperature','空氣溫度','°C','M9 14V5a3 3 0 0 1 6 0v9a5 5 0 1 1-6 0 M12 10v8'],
@@ -142,6 +142,7 @@ function renderTable(kind, rows) {
     tr.insertCell().textContent = formatDate(row.measured_at);
     for (const [key] of fields[kind]) tr.insertCell().textContent = formatNumber(row[key]);
     if (kind === 'water') tr.insertCell().textContent = row.note;
+    Array.from(tr.cells).forEach((cell,i) => cell.dataset.label = titles[i]);
   }
   if (!rows.length) {
     const cell = body.insertRow().insertCell();
@@ -173,6 +174,8 @@ function switchView(records) {
   el('records').hidden = !records;
   el('overview').setAttribute('aria-pressed',!records);
   el('history').setAttribute('aria-pressed',records);
+  document.body.classList.remove('analysisOnly');
+  phoneActive(records ? 'History' : 'Home');
   refresh();
 }
 el('overview').onclick = () => switchView(false);
@@ -215,6 +218,31 @@ form.onsubmit = async event => {
     el('save').disabled = false;
   }
 };
+function phoneActive(view) {
+  for (const tab of ['Home','AI','History']) {
+    el('phone'+tab).setAttribute('aria-pressed',String(tab === view));
+  }
+}
+const compact = matchMedia('(max-width: 700px)');
+function adjustPhone() {
+  const phone = compact.matches || /^\/mobile\/?$/.test(location.pathname);
+  document.body.classList.toggle('phone',phone);
+  if (!phone) document.body.classList.remove('analysisOnly');
+  phoneActive(historyMode ? 'History' : document.body.classList.contains('analysisOnly') ? 'AI' : 'Home');
+  requestAnimationFrame(drawChart);
+}
+compact.addEventListener('change',adjustPhone);
+adjustPhone();
+for (const tab of ['Home','AI','History']) {
+  el('phone'+tab).onclick = () => {
+    switchView(tab === 'History');
+    document.body.classList.toggle('analysisOnly',tab === 'AI');
+    phoneActive(tab);
+    window.scrollTo(0,0);
+  };
+}
+el('phoneWater').onclick = () => el('add').click();
+el('phoneToday').onclick = el('phoneCalendar').onclick = () => el('calendarOpen').click();
 refresh();
 setInterval(refresh,15000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
