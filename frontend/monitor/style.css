@@ -7,15 +7,24 @@
 .analysis .heading{margin:0 0 5px}
 .analysis p,.analysis details{font-size:15px;color:#4f6860;line-height:1.7}
 .analysis a{font-size:14px;padding:0;color:#09685b}
-.analysis .drop,.analysis .baseline{display:flex;position:relative;align-items:center;justify-content:center;cursor:pointer;border-radius:16px}
-.analysis .drop{flex-direction:column;text-align:center;gap:9px;min-height:198px;padding:16px;border:1.5px dashed #82b29b;color:#17654b;background:radial-gradient(ellipse at top,#e1f4db,#f4faf6)}
-.analysis .drop:hover,.analysis .drop:focus-within,.baseline:focus-within{outline:2px solid #20865b}
-.drop b{font-size:18px}
-.drop small{font-weight:400}
-.analysis input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.angles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:12px 0}
+.angle{position:relative;display:grid;place-items:center;min-height:91px;margin:0;border:1px dashed #82b29b;border-radius:13px;overflow:hidden;background:#eff8ee;color:#155f4a}
+.angle span{text-align:center;position:relative;padding:4px 10px;border-radius:9px}
+.angle small{display:block;font-weight:500;color:inherit}
+.angle canvas,.angle input{position:absolute;inset:0;width:100%;height:100%;margin:0}
+.angle canvas{object-fit:contain;background:#193832}
+.angle input{opacity:0;cursor:pointer}
+.angle:focus-within,.angle:hover{outline:2px solid #20865b}
+.angle:has(canvas:not([hidden])){border-style:solid;place-items:end start}
+.angle canvas:not([hidden])+span{background:#062d25db;color:white;margin:4px;display:flex;align-items:center;gap:6px;font-size:14px}
+.angle.invalid{outline:2px solid #c25a33}
+.analysis .problem{color:#a03d17}
 .analysis button{padding:7px;font-size:14px;color:#056654}
-.analysis .baseline{min-height:46px;background:#e2f3ee;color:#066c60}
-#plantImage{width:100%;height:215px;object-fit:contain;background:#132e25;border-radius:14px;display:block;margin-top:14px}
+.analysis h3{font-size:16px;margin:10px 0 0}
+.analysis .progress{font-weight:600;color:#12654e;margin:6px 0}
+.analysis #mask{background:#e2f3ee;width:100%}
+#past{margin-top:12px}
+.analysis summary{padding:6px 0}
 .privacy{display:block;margin:12px 0 5px}
 .analysis summary{cursor:pointer;color:#09685b;font-weight:600}
 .results{display:grid;grid-template-columns:repeat(3,1fr);font-size:14px;color:#546e69;gap:5px;margin:10px 0}
@@ -35,8 +44,7 @@
 }
 @media(max-width:960px){
   .workspace{grid-template-columns:1fr}
-  .analysis .drop{min-height:140px}
-  #plantImage{height:300px}
+  .angle{min-height:125px}
 }
 @media(max-width:700px){
   .workspace .grid{gap:6px}

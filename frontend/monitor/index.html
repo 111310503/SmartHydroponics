@@ -36,29 +36,29 @@
 </div>
 <section class="analysis">
 <div class="heading"><h2>AI 植株分析</h2><button id="clearPhoto" hidden>清除照片</button></div>
-<p>拍下整株，估算葉色與植株覆蓋率。</p>
-<label class="drop" id="drop">
-<input id="photo" type="file" accept="image/jpeg,image/png,image/webp">
-<svg viewBox="0 0 48 48" width="44" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-<path d="M6 17q0-4 4-4h6l3-5h10l3 5h6q4 0 4 4v19q0 4-4 4H10q-4 0-4-4Z"/>
-<circle cx="24" cy="26" r="8"/></svg>
-<b>拍照或上傳照片</b>
-<small>也可拖曳 JPG、PNG 或 WebP · 15 MB 以內</small>
+<p>請繞同一株植物拍攝，每轉 90° 拍一張，四個方向皆必填。</p>
+<template id="angleTemplate">
+<label class="angle">
+<canvas hidden></canvas>
+<span><b></b><small></small></span>
+<input type="file" accept="image/jpeg,image/png,image/webp" required>
 </label>
-<div id="preview" hidden>
-<canvas id="plantImage" aria-label="植株照片預覽"></canvas>
-<div class="pair"><button id="mask" hidden>查看辨識範圍</button><button id="replace">更換照片</button></div>
-</div>
-<p id="feedback" role="status"></p>
+</template>
+<div id="today"></div>
+<small>可拍照或拖曳上傳 JPG、PNG、WebP，每張限 15 MB。</small>
 <div id="report" hidden>
+<button id="mask" aria-pressed="false">查看辨識範圍</button>
+<h3>四面平均</h3>
 <div class="results"><div>植株覆蓋率<b id="cover"></b></div><div>綠色占比<b id="green"></b></div><div>偏黃占比<b id="yellow"></b></div></div>
 <p id="summary"></p>
-<label class="baseline">＋ 選擇前次照片比較<input type="file" accept="image/jpeg,image/png,image/webp" id="previous"></label>
+<details id="past"><summary>加入前次四面照片比較</summary>
+<div id="previous"></div>
 <p id="comparison" role="status"></p>
+</details>
 </div>
 <small class="privacy">照片僅在此裝置分析，關閉頁面後清除。</small>
 <details><summary>如何判讀結果</summary>
-請用自然光、素色背景，從正上方以相同距離拍攝同一株。覆蓋率是植株占整張照片的面積。綠色及偏黃比例以辨識到的植株為分母，其他色調另計。光源、背景或拍攝距離改變都會影響比較。這些數值無法判定病因或實際重量。
+使用自然光和素色背景，固定拍攝高度與距離，讓整株入鏡。請自行確認四個角度，系統只能檢查照片是否重複。覆蓋率是植株占整張照片的面積。綠色與偏黃比例以各張辨識到的植株為分母。各項數值取四面平均，光線及構圖會影響結果，無法判定病因或實際重量。
 <br>隨機森林模型使用 <a href="https://github.com/ai-agriculture-circuits-and-systems/vegann_multicrop_presence_segmentation" target="_blank" rel="noopener">VegAnn 農作物影像資料集</a> 訓練（CC BY 4.0）。</details>
 </section>
 </div>

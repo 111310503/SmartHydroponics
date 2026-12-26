@@ -1,11 +1,8 @@
 (() => {
   const get = id => document.getElementById(id);
-  const canvas = get('plantImage');
-  const ctx = canvas.getContext('2d', {willReadFrequently:true});
+  const directions = ['正面','右側','背面','左側'];
   const percent = n => (n * 100).toFixed(1) + '%';
   let model;
-  let current;
-  let generation = 0;
 
   async function loadForest() {
     if (!model) {
@@ -73,82 +70,171 @@
     }
   }
 
-  function reset() {
-    generation++;
-    current = null;
-    canvas.width = 0;
-    get('preview').hidden = get('report').hidden = get('mask').hidden = true;
-    get('clearPhoto').hidden = true;
-    get('drop').hidden = false;
-    get('feedback').textContent = get('comparison').textContent = '';
-    get('photo').value = get('previous').value = '';
-    get('mask').textContent = '查看辨識範圍';
-    get('mask').setAttribute('aria-pressed','false');
+  function paint(slot, image) {
+    slot.canvas.hidden = !image;
+    slot.canvas.width = image?.width || 0;
+    slot.canvas.height = image?.height || 0;
+    if (image) slot.canvas.getContext('2d').putImageData(image,0,0);
   }
 
-  function compare(before) {
-    const change = (current.cover-before.cover)*100;
-    const delta = Math.abs(change).toFixed(1);
-    const label = change > 0 ? '增加' : '減少';
-    const trend = delta === '0.0' ? '兩張照片覆蓋率接近' : '本次'+label+delta+' 個百分點';
-    get('comparison').textContent = '前次覆蓋率 '+percent(before.cover)+'，'+trend+
-      '。請確認拍攝角度和距離一致，再判讀生長變化。';
+  function duplicate(first, second) {
+    return first.width === second.width && first.height === second.height &&
+      first.data.every((value, i) => value === second.data[i]);
   }
 
-  async function inspect(file, baseline = false) {
-    if (!file) return;
-    if (!baseline) reset();
-    const id = ++generation;
-    const message = get(baseline ? 'comparison' : 'feedback');
-    message.textContent = '正在分析照片…';
-    try {
-      const image = await readPhoto(file);
-      if (id !== generation) return;
-      if (!baseline) {
-        canvas.width = image.width;
-        canvas.height = image.height;
-        ctx.putImageData(image,0,0);
-        get('preview').hidden = get('clearPhoto').hidden = false;
-        get('drop').hidden = true;
-      }
-      const forest = await loadForest();
-      if (id !== generation) return;
-      const result = analyze(image,forest);
-      message.textContent = '';
-      if (baseline) return compare(result);
-      current = result;
-      for (const key of ['cover','green','yellow']) get(key).textContent = percent(result[key]);
-      get('summary').textContent = result.yellow > 0.15
-        ? '可見較多偏黃區域。請先查看辨識範圍，確認是否為葉片，再對照近期水質與光線紀錄。'
-        : result.green > 0.65 ? '辨識區域以綠色為主。可加入前次照片，比較葉片展開的範圍。'
-        : '葉色分布較混雜。請檢查背景是否被算入，並在相同光線下複拍。';
-      get('report').hidden = get('mask').hidden = false;
-    } catch (err) {
-      if (id === generation) message.textContent = err.name === 'Error' ? err.message : '無法讀取照片或模型，請重新選圖並確認網路。';
+  function makeSet(id, title) {
+    const grid = document.createElement('div');
+    grid.className = 'angles';
+    const message = document.createElement('p');
+    message.setAttribute('role','status');
+    const group = {title, message, slots:[], version:0, results:null};
+    for (const name of directions) {
+      const label = get('angleTemplate').content.firstElementChild.cloneNode(true);
+      const input = label.querySelector('input');
+      const slot = {name,label,canvas:label.querySelector('canvas'),image:null,version:0};
+      group.slots.push(slot);
+      label.querySelector('b').textContent = name;
+      input.setAttribute('aria-label',title + name + '照片');
+      input.onchange = () => {
+        const file = input.files[0];
+        input.value = '';
+        if (file) select(group,slot,file);
+      };
+      label.ondragover = event => event.preventDefault();
+      label.ondrop = event => {
+        event.preventDefault();
+        const files = event.dataTransfer.files;
+        if (files.length === 1) select(group,slot,files[0]);
+        else status(group,'每個角度請放入一張照片。');
+      };
+      grid.append(label);
+    }
+    get(id).append(grid,message);
+    return group;
+  }
+
+  function status(group, error = '') {
+    const count = group.slots.filter(slot => slot.image).length;
+    group.message.className = error ? 'problem' : 'progress';
+    group.message.textContent = group.title+' '+count+'/4 · '+(error ||
+      (group.results ? '分析完成' : count === 4 ? '正在分析四個角度…' : '還需 '+(4-count)+' 張照片'));
+    get('clearPhoto').hidden = !today.slots.some(slot => slot.image || slot.pending);
+  }
+
+  function invalidate(group) {
+    group.version++;
+    group.results = null;
+    get('comparison').textContent = '';
+    if (group === today) {
+      get('report').hidden = true;
+      get('mask').setAttribute('aria-pressed','false');
+      get('mask').textContent = '查看辨識範圍';
+      for (const slot of group.slots) paint(slot,slot.image);
     }
   }
 
-  get('photo').onchange = e => {
-    const file = e.target.files[0];
-    e.target.value = '';
-    inspect(file);
-  };
-  get('previous').onchange = e => {
-    const file = e.target.files[0];
-    e.target.value = '';
-    inspect(file,true);
-  };
-  get('replace').onclick = () => get('photo').click();
+  function empty(slot) {
+    slot.version++;
+    slot.pending = false;
+    slot.image = null;
+    slot.label.classList.remove('invalid');
+    slot.label.querySelector('small').textContent = '＋ 加入照片';
+    paint(slot,null);
+  }
+
+  function reset() {
+    for (const group of [today,previous]) {
+      invalidate(group);
+      group.slots.forEach(empty);
+      status(group);
+    }
+    get('past').open = false;
+  }
+
+  async function select(group,slot,file) {
+    invalidate(group);
+    empty(slot);
+    const version = slot.version;
+    slot.pending = true;
+    slot.label.querySelector('small').textContent = '讀取中…';
+    status(group);
+    try {
+      const image = await readPhoto(file);
+      if (slot.version !== version) return;
+      const match = group.slots.find(other => other.image && duplicate(image,other.image));
+      if (match) throw new Error('與'+match.name+'照片重複，請換一張。');
+      slot.image = image;
+      slot.pending = false;
+      slot.label.querySelector('small').textContent = '更換';
+      paint(slot,image);
+    } catch (err) {
+      if (slot.version !== version) return;
+      empty(slot);
+      slot.label.classList.add('invalid');
+      status(group,slot.name+'：'+(err.name === 'Error' ? err.message : '無法讀取照片，請重新選圖。'));
+      return;
+    }
+    status(group);
+    if (group.slots.every(item => item.image)) await inspect(group);
+  }
+
+  async function inspect(group) {
+    const version = group.version;
+    let forest;
+    try {
+      forest = await loadForest();
+    } catch {
+      if (version === group.version) status(group,'模型載入失敗，請確認網路並重新選取任一張照片。');
+      return;
+    }
+    const results = [];
+    for (const slot of group.slots) {
+      await new Promise(resolve => setTimeout(resolve,0));
+      if (version !== group.version) return;
+      try {
+        results.push(analyze(slot.image,forest));
+      } catch (err) {
+        empty(slot);
+        slot.label.classList.add('invalid');
+        status(group,slot.name+'：'+err.message);
+        return;
+      }
+    }
+    group.results = results;
+    status(group);
+    if (today.results) render();
+  }
+
+  function average(group,key) {
+    return group.results.reduce((sum,item) => sum+item[key],0)/directions.length;
+  }
+
+  function render() {
+    get('report').hidden = false;
+    for (const key of ['cover','green','yellow']) get(key).textContent = percent(average(today,key));
+    const yellow = directions.filter((_,i) => today.results[i].yellow > 0.15);
+    get('summary').textContent = yellow.length
+      ? yellow.join('、')+'有較多偏黃區域。請查看辨識範圍，確認是否為葉片，再對照水質與光線紀錄。'
+      : average(today,'green') > 0.65 ? '辨識區域以綠色為主。' : '葉色較混雜，請檢查背景是否被算入。';
+    if (!previous.results) return;
+    const differences = directions.map((name,i) => {
+      const delta = (today.results[i].cover-previous.results[i].cover)*100;
+      return name+' '+(delta > 0 ? '+' : '')+delta.toFixed(1);
+    });
+    const mean = (average(today,'cover')-average(previous,'cover'))*100;
+    get('comparison').textContent = '相較前次，平均覆蓋率變化 '+(mean > 0 ? '+' : '')+
+      mean.toFixed(1)+' 個百分點。各面變化（百分點）為 '+differences.join('、')+'。';
+  }
+
+  const today = makeSet('today','本次');
+  const previous = makeSet('previous','前次');
   get('clearPhoto').onclick = reset;
   get('mask').onclick = () => {
+    if (!today.results) return;
     const show = get('mask').getAttribute('aria-pressed') !== 'true';
-    ctx.putImageData(show ? current.overlay : current.image,0,0);
+    today.slots.forEach((slot,i) => paint(slot,show ? today.results[i].overlay : slot.image));
     get('mask').textContent = show ? '顯示原圖' : '查看辨識範圍';
     get('mask').setAttribute('aria-pressed',show);
   };
-  get('drop').ondragover = event => event.preventDefault();
-  get('drop').ondrop = event => {
-    event.preventDefault();
-    inspect(event.dataTransfer.files[0]);
-  };
+  reset();
 })();
