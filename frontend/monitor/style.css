@@ -1,4 +1,32 @@
 *{box-sizing:border-box}
+.towerPanel{display:flex;align-items:center;background:#012325;color:#f5fffa;border-radius:18px;overflow:hidden;margin-top:16px;gap:3%;padding:14px}
+#tower{position:relative;padding:0;flex:0 0 43%;max-width:300px;background:#012325;overflow:hidden;border-radius:14px}
+#tower img{display:block;width:100%;transition:filter .35s}
+#tower::before,#tower::after{content:"";position:absolute;z-index:1;top:3.7%;height:89%;width:1.7%;background:#fffef1;border-radius:12px;opacity:0;transition:opacity .35s;box-shadow:0 0 6px 3px #fffdea,0 0 20px 9px #eeff9ba6,0 0 58px 24px #d8ff7c55}
+#tower::before{left:28.7%}
+#tower::after{right:28.5%}
+#tower[aria-pressed=true]::before,#tower[aria-pressed=true]::after{opacity:1}
+#tower[aria-pressed=true] img{filter:brightness(1.32) saturate(1.18)}
+.lampControls{flex:1;min-width:0;padding:10px 12px 10px 0}
+.lampModes{display:flex;border-radius:12px;background:#ffffff12;padding:4px;margin:14px 0}
+.lampModes button{flex:1;padding:7px 3px;font-size:15px;min-height:42px}
+.lampModes button[aria-pressed=true]{background:#c8f0d8;color:#104836}
+#lampSwitch{width:100%;display:flex;justify-content:space-between;gap:6px;align-items:center;padding:8px 0;color:white;background:none}
+.track{width:54px;height:30px;flex:none;border-radius:20px;background:#637c7c;padding:4px}
+.track::after{content:"";display:block;height:22px;width:22px;border-radius:50%;background:white;transition:transform .22s}
+#lampSwitch[aria-checked=true] .track{background:#1ca673}
+#lampSwitch[aria-checked=true] .track::after{transform:translateX(24px)}
+.towerPanel button:disabled{cursor:default}
+#lampStatus{font-size:14px;color:#c5dfda;min-height:42px}
+#lampError{color:#a03d17;margin:10px 0}
+@media(max-width:560px){
+  .towerPanel{padding:10px;gap:8px}
+  .lampControls{padding:0}
+  .lampModes{margin:6px 0;flex-wrap:wrap}
+  .lampModes button{font-size:14px;flex-basis:66px}
+  #lampSwitch{font-size:14px}
+  #tower{flex-basis:40%}
+}
 [hidden]{display:none!important}
 .eyebrow{letter-spacing:.18em;font-size:13px;color:#daf6b0;font-weight:700;margin-bottom:6px}
 .workspace{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(320px,1fr);gap:22px;margin-top:22px;align-items:start}

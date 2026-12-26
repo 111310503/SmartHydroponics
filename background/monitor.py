@@ -7,7 +7,8 @@ from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from flask import Blueprint, Response, jsonify, request, send_from_directory
+from flask import Blueprint, Response, current_app, jsonify, request, send_from_directory
+import lamp
 from database.connection import get_connection
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -28,8 +29,30 @@ def prepare_monitor():
             json.dump(dict(operator_code=secrets.token_urlsafe(12),
                            device_token=secrets.token_urlsafe(24)), file, indent=2)
     with closing(get_connection()) as db:
-        db.executescript((ROOT / 'cloud/drizzle/0000_monitor.sql').read_text(encoding='utf8'))
+        for name in ('0000_monitor.sql', '0001_lamp.sql'):
+            db.executescript((ROOT / 'cloud/drizzle' / name).read_text(encoding='utf8'))
     return json.loads(path.read_text())
+
+
+@monitor.get('/api/lamp')
+def lamp_status():
+    with closing(get_connection()) as db:
+        return jsonify(lamp.status(db)), 200, {'Cache-Control': 'no-store'}
+
+
+@monitor.post('/api/lamp')
+@monitor.post('/api/lamp/report')
+def lamp_update():
+    device = request.path.endswith('/report')
+    key = 'device_token' if device else 'operator_code'
+    expected = 'Bearer ' + current_app.config['MONITOR_KEYS'][key]
+    if not secrets.compare_digest(request.headers.get('Authorization', '').encode(), expected.encode()):
+        return jsonify(error='寫入代碼不正確'), 401
+    try:
+        with closing(get_connection()) as db, db:
+            return jsonify(lamp.update(db, request.get_json(silent=True), device))
+    except ValueError as exc:
+        return jsonify(error=str(exc)), 400
 
 
 @monitor.route('/')
@@ -74,7 +97,6 @@ def parse_water(data):
 @monitor.post('/api/environment')
 @monitor.post('/api/water')
 def save():
-    from flask import current_app
     water = request.path == '/api/water'
     key = 'operator_code' if water else 'device_token'
     expected = 'Bearer ' + current_app.config['MONITOR_KEYS'][key]

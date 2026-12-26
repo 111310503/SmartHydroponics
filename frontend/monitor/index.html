@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="/style.css">
 <script defer src="/plant.js"></script>
 <script defer src="/app.js"></script>
+<script defer src="/lamp.js"></script>
 <script defer src="/lunar.js"></script>
 <script defer src="/calendar.js"></script>
 </head>
@@ -40,10 +41,26 @@
   <span class="calendarText"><b>農民曆</b><span id="todayLunar"></span><small id="todayTerm"></small></span>
   <span class="viewMonth">查看月曆</span>
 </button>
+<section class="towerPanel" aria-label="水培塔補光燈">
+  <button id="tower" type="button" aria-label="點擊水培塔切換補光燈" aria-pressed="false">
+    <img src="/tower.jpg" alt="四層水培塔與兩側補光燈">
+  </button>
+  <div class="lampControls">
+    <h2>水培塔補光燈</h2>
+    <div class="lampModes">
+      <button id="demoLamp" aria-pressed="true">虛擬試燈</button>
+      <button id="realLamp" aria-pressed="false">實體控制</button>
+    </div>
+    <button id="lampSwitch" role="switch" aria-checked="false">
+      <span id="lampLabel">模擬關燈</span><span class="track"></span>
+    </button>
+    <p id="lampStatus" role="status">點選水培塔或開關，預覽補光效果。</p>
+  </div>
+</section>
 </div>
 <section class="analysis">
 <div class="heading"><h2>AI 植株分析</h2><button id="clearPhoto" hidden>清除照片</button></div>
-<p>請繞同一株植物拍攝，每轉 90° 拍一張，四個方向皆必填。</p>
+<p>以同一株植物的正面為基準，從左前、右前、左後、右後各斜拍一張，四個角度皆必填。</p>
 <template id="angleTemplate">
 <label class="angle">
 <canvas hidden></canvas>
@@ -81,6 +98,15 @@
 <div class="panel scroll"><table><thead></thead><tbody></tbody></table></div>
 </section>
 </main>
+<dialog id="lampDialog" aria-labelledby="lampTitle">
+  <form id="lampForm">
+    <h2 id="lampTitle">控制實體補光燈</h2>
+    <label>回報代碼<input id="lampCode" type="password" required autocomplete="off"></label>
+    <p id="lampError" role="alert"></p>
+    <div class="pair"><button type="button" id="cancelLamp">取消</button>
+      <button id="sendLamp" class="primary">確認送出</button></div>
+  </form>
+</dialog>
 <dialog id="calendar" aria-labelledby="calendarTitle">
   <div class="calendarBar"><h2 id="calendarTitle">農民曆</h2>
     <button id="goToday">今天</button><button id="closeCalendar" aria-label="關閉農民曆">×</button>

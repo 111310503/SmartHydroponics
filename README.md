@@ -2,6 +2,12 @@
 
 ## 水境監控
 
+### 水培塔補光燈
+
+「虛擬試燈」可點塔身或開關預覽。切換到「實體控制」後，控制板須在最近 30 秒內回報，才可使用 operator_code 送出指令。顯示的開關狀態來自 GPIO 輸出回讀，實際發光狀況需另行確認。斷網期間控制板維持最後輸出，重新啟動時預設關燈。
+
+ESP32 範例在 settings.h 使用 LAMP_PIN（預設 -1 停用）和 LAMP_ACTIVE_LEVEL（HIGH 或 LOW），請依實際控制模組設定。每 5 秒以 device_token 向 /api/lamp/report 回報布林值 on，回應 command 為 1 開、0 關、-1 維持。操作端 GET /api/lamp 讀取狀態，POST /api/lamp 指定布林值 on。指令有效期 30 秒。雲端部署須套用 0001_lamp.sql。
+
 新版將空氣溫度、相對溼度及光敏電阻 ADC 交由控制板回報。使用 WSensor EZ9902 量完 EC、水溫及 pH 後，按「回報水質」登錄。EC 可選 µS/cm 或 mS/cm，統一儲存為 µS/cm。兩種來源各自顯示最新量測時間。歷史紀錄可下載 CSV，時間採 UTC。
 
 ### 在本機啟動

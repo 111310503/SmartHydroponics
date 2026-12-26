@@ -1,5 +1,5 @@
 const types = {'/index.html':'text/html','/style.css':'text/css','/app.js':'text/javascript',
-  '/calendar.js':'text/javascript','/lunar.js':'text/javascript',
+  '/calendar.js':'text/javascript','/lunar.js':'text/javascript','/lamp.js':'text/javascript',
   '/plant.js':'text/javascript','/forest.json':'application/json','/icon.svg':'image/svg+xml'};
 const error = (message, status = 400) => Response.json({error:message},{status});
 const columns = {
@@ -45,6 +45,36 @@ async function save(request, env, kind) {
   const sql = 'INSERT INTO '+kind+' ('+columns[kind].join(',')+') VALUES ('+values.map(()=>'?').join(',')+')';
   const result = await env.DB.prepare(sql).bind(...values).run();
   return Response.json({id:result.meta.last_row_id},{status:201});
+}
+
+async function lamp(request,env,device) {
+  const db = env.DB;
+  const now = Math.floor(Date.now()/1000);
+  if (request.method === 'POST') {
+    const key = device ? env.DEVICE_TOKEN_HASH : env.OPERATOR_CODE_HASH;
+    if (!await authorize(request,key)) return error('寫入代碼不正確',401);
+    const body = await request.json().catch(() => null);
+    if (typeof body?.on !== 'boolean') return error('請指定開關狀態');
+    const on = Number(body.on);
+    if (device) {
+      const row = await db.prepare(`INSERT INTO lamp(id,reported,seen) VALUES(1,?,?)
+        ON CONFLICT(id) DO UPDATE SET reported=excluded.reported,seen=excluded.seen,
+        expires=CASE WHEN target=excluded.reported THEN NULL ELSE expires END
+        RETURNING target,expires`).bind(on,now).first();
+      return Response.json({command:row.expires > now ? row.target : -1});
+    }
+    const row = await db.prepare(`UPDATE lamp SET target=?,expires=?
+      WHERE id=1 AND seen>=? AND reported<>? AND (expires IS NULL OR expires<=?)
+      RETURNING reported`).bind(on,now+30,now-30,on,now).first();
+    if (!row) return error('控制板離線或狀態已變更，請重新確認。',409);
+    return Response.json({online:true,on:Boolean(row.reported),pending:body.on});
+  }
+  const row = await db.prepare('SELECT * FROM lamp WHERE id=1').first();
+  const online = Boolean(row && row.seen >= now-30);
+  return Response.json({
+    online,on:online ? Boolean(row.reported) : null,
+    pending:online && row.expires > now ? Boolean(row.target) : null
+  },{headers:{'Cache-Control':'no-store'}});
 }
 
 async function dashboard(db) {
@@ -101,13 +131,15 @@ export default {
   async fetch(request,env) {
     const url = new URL(request.url);
     const path = url.pathname;
+    if (path === '/api/lamp' && ['GET','POST'].includes(request.method)) return lamp(request,env,false);
+    if (path === '/api/lamp/report' && request.method === 'POST') return lamp(request,env,true);
     if (request.method === 'POST' && ['/api/water','/api/environment'].includes(path))
       return save(request,env,path.slice(5));
     if (request.method !== 'GET' && request.method !== 'HEAD') return error('不支援的操作',405);
     if (path === '/api/dashboard') return dashboard(env.DB);
     if (path === '/api/history') return history(env.DB,url.searchParams);
     const file = ['/', '/tablet','/tablet/'].includes(path) ? '/index.html' : path;
-    if (file === '/lettuce.jpg') {
+    if (file === '/lettuce.jpg' || file === '/tower.jpg') {
       const bytes = Uint8Array.from(atob(assets[file]), c => c.charCodeAt(0));
       return new Response(bytes,{headers:{'Content-Type':'image/jpeg','Cache-Control':'public,max-age=3600'}});
     }

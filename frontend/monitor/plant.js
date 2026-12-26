@@ -1,6 +1,6 @@
 (() => {
   const get = id => document.getElementById(id);
-  const directions = ['正面','右側','背面','左側'];
+  const directions = ['左前','右前','左後','右後'];
   const percent = n => (n * 100).toFixed(1) + '%';
   let model;
 
