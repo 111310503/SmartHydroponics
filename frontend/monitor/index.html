@@ -162,7 +162,12 @@
   </div>
 </dialog>
 <dialog id="photoViewer" aria-labelledby="photoTitle">
-  <div class="calendarBar"><strong id="photoTitle"></strong><button id="photoClose" aria-label="關閉照片">×</button></div>
+  <div class="photoBar">
+    <strong id="photoTitle"></strong>
+    <button id="photoClose" type="button" aria-label="關閉照片" autofocus>
+      <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5L19 19M19 5L5 19" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg>
+    </button>
+  </div>
   <img id="photoLarge" alt="">
   <div class="monthBar"><button id="photoBack">‹ 上一張</button><button id="photoNext">下一張 ›</button></div>
 </dialog>
