@@ -126,3 +126,44 @@ h2{font-size:18px}
 .primary{padding:11px 9px;font-size:14px;white-space:nowrap}
 .grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
+#calendarOpen{width:100%;display:flex;align-items:center;gap:16px;text-align:left;background:#fffdf6;border:1px solid #e1e4d3;border-radius:18px;margin-top:16px;padding:16px 20px}
+#calendarOpen:hover{background:#fcf9eb;border-color:#91aa92}
+.dateTile{display:grid;min-width:60px;text-align:center;background:white;border-radius:11px;overflow:hidden;box-shadow:0 1px 5px #11493620}
+.dateTile small{background:#176655;color:white;padding:2px}
+.dateTile b{font-size:25px}
+.calendarText{display:flex;flex-wrap:wrap;align-items:center;gap:3px 12px}
+.calendarText b{font-size:19px}
+.calendarText small{width:100%;font-weight:500}
+.viewMonth{margin-left:auto;white-space:nowrap;color:#08796e}
+#calendar{width:min(910px,96%);max-width:96%;max-height:92dvh;padding:22px;overscroll-behavior:contain}
+.calendarBar,.monthBar{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.calendarBar{padding-bottom:12px;border-bottom:1px solid #deebe4}
+#goToday{margin-left:auto;background:#e2f3ee;color:#066c60}
+.monthBar button,#closeCalendar{font:26px/1 sans-serif;padding:6px 14px}
+.calendarLayout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(260px,1fr);gap:22px;margin-top:14px}
+.monthGrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.weekdays{color:#55746b;padding-block:6px;font-size:14px}
+.monthGrid button{padding:6px 0;line-height:1.4;font-size:18px}
+.monthGrid small{display:block;font-weight:400;font-size:14px}
+.monthGrid .occasion small{color:#a74918;font-weight:700}
+.monthGrid [aria-current=date]{box-shadow:inset 0 0 0 2px #07917a}
+.monthGrid [aria-pressed=true]{background:#086b5c;color:white}
+.monthGrid [aria-pressed=true] small{color:#e8ffdf}
+.dateInfo{background:#f2f7ef;padding:20px;border-radius:16px;line-height:1.7}
+.dateInfo h3{color:#075b4d;margin:4px 0;font-size:21px}
+#chosenTerm{color:#805118;padding:6px 0 12px;border-bottom:1px solid #cfdfd2}
+.custom{display:flex;gap:12px;margin:15px 0}
+.custom b{flex:none;align-self:start;text-align:center;width:30px;line-height:30px;background:#d2ebda;color:#075b4d;border-radius:50%}
+.avoid b{color:#9a4521;background:#f9e5dc}
+@media(max-width:750px){
+  .calendarLayout{grid-template-columns:1fr;gap:12px;margin-top:0}
+  #calendar{padding:12px}
+  .calendarBar{position:sticky;top:-12px;background:white;z-index:1;padding:6px 0}
+  .monthGrid{gap:2px}
+  .monthGrid button{font-size:16px;padding:4px 0}
+  .monthGrid small{font-size:12px}
+  #calendarOpen{gap:10px;padding:12px}
+  .calendarText{display:grid;font-size:14px}
+  .viewMonth{font-size:14px}
+  .dateTile{min-width:46px}
+}

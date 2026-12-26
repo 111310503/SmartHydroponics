@@ -10,6 +10,8 @@
 <link rel="stylesheet" href="/style.css">
 <script defer src="/plant.js"></script>
 <script defer src="/app.js"></script>
+<script defer src="/lunar.js"></script>
+<script defer src="/calendar.js"></script>
 </head>
 <body>
 <header><nav>
@@ -33,6 +35,11 @@
 <div class="heading"><div><h2>水質量測</h2><small>WSensor EZ9902 · <span id="waterTime">尚未回報</span></small></div>
 <button class="primary" id="add">＋ 回報水質</button></div>
 <div class="grid" id="water"></div>
+<button id="calendarOpen" aria-haspopup="dialog">
+  <span class="dateTile"><small id="solarMonth"></small><b id="solarDay"></b></span>
+  <span class="calendarText"><b>農民曆</b><span id="todayLunar"></span><small id="todayTerm"></small></span>
+  <span class="viewMonth">查看月曆</span>
+</button>
 </div>
 <section class="analysis">
 <div class="heading"><h2>AI 植株分析</h2><button id="clearPhoto" hidden>清除照片</button></div>
@@ -74,6 +81,31 @@
 <div class="panel scroll"><table><thead></thead><tbody></tbody></table></div>
 </section>
 </main>
+<dialog id="calendar" aria-labelledby="calendarTitle">
+  <div class="calendarBar"><h2 id="calendarTitle">農民曆</h2>
+    <button id="goToday">今天</button><button id="closeCalendar" aria-label="關閉農民曆">×</button>
+  </div>
+  <div class="calendarLayout">
+    <div>
+      <div class="monthBar">
+        <button id="prevMonth" aria-label="上個月">‹</button>
+        <h3 id="monthTitle"></h3>
+        <button id="nextMonth" aria-label="下個月">›</button>
+      </div>
+      <div class="monthGrid weekdays" aria-hidden="true"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>
+      <div class="monthGrid" id="monthDays" role="group" aria-labelledby="monthTitle"></div>
+    </div>
+    <section class="dateInfo" aria-live="polite">
+      <p id="chosenDate"></p>
+      <h3 id="chosenLunar"></h3>
+      <p id="chosenCycle"></p>
+      <p id="chosenTerm"></p>
+      <div class="custom"><b>宜</b><span id="favorable"></span></div>
+      <div class="custom avoid"><b>忌</b><span id="avoid"></span></div>
+      <small>臺灣時間 · 傳統宜忌僅供民俗參考</small>
+    </section>
+  </div>
+</dialog>
 <dialog id="entry" aria-labelledby="title">
 <form id="form">
 <h2 id="title">回報水質</h2><small>請依 WSensor EZ9902 顯示的讀值與單位填寫。</small>
