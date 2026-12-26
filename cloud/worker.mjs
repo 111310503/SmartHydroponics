@@ -1,0 +1,112 @@
+const types = {'/index.html':'text/html','/style.css':'text/css','/app.js':'text/javascript','/icon.svg':'image/svg+xml'};
+const error = (message, status = 400) => Response.json({error:message},{status});
+const columns = {
+  environment: ['measured_at','temperature','humidity','light_raw'],
+  water: ['measured_at','ec','water_temperature','ph','note']
+};
+
+async function authorize(request, expected) {
+  const header = request.headers.get('Authorization') || '';
+  if (!expected || !header.startsWith('Bearer ')) return false;
+  const digest = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(header.slice(7)));
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2,'0')).join('') === expected;
+}
+
+function number(value,min,max) {
+  return Number.isFinite(value) && value >= min && value <= max;
+}
+
+async function save(request, env, kind) {
+  const water = kind === 'water';
+  if (!await authorize(request, water ? env.OPERATOR_CODE_HASH : env.DEVICE_TOKEN_HASH)) {
+    return error('寫入代碼不正確',401);
+  }
+  const data = await request.json().catch(() => null);
+  if (!data || typeof data !== 'object') return error('請提供 JSON 物件');
+  let values;
+  if (water) {
+    const time = Date.parse(data.measured_at);
+    const note = data.note ?? '';
+    const scale = data.ec_unit === 'uS/cm' ? 1 : data.ec_unit === 'mS/cm' ? 1000 : 0;
+    if (!Number.isFinite(time) || !/(Z|[+-]\d\d:\d\d)$/.test(data.measured_at) || time > Date.now()+300000)
+      return error('請確認量測時間與時區');
+    if (!scale || !number(data.ec,0,1000000/scale) || !number(data.water_temperature,-20,100)
+        || !number(data.ph,0,14) || typeof note !== 'string' || note.length > 200)
+      return error('請確認 EC、水溫、pH 和備註長度');
+    values = [new Date(time).toISOString(),data.ec*scale,data.water_temperature,data.ph,note.trim()];
+  } else {
+    if (!number(data.temperature,-50,100) || !number(data.humidity,0,100)
+        || !Number.isInteger(data.light_raw) || !number(data.light_raw,0,4095))
+      return error('感測器數值超出範圍');
+    values = [new Date().toISOString(),data.temperature,data.humidity,data.light_raw];
+  }
+  const sql = 'INSERT INTO '+kind+' ('+columns[kind].join(',')+') VALUES ('+values.map(()=>'?').join(',')+')';
+  const result = await env.DB.prepare(sql).bind(...values).run();
+  return Response.json({id:result.meta.last_row_id},{status:201});
+}
+
+async function dashboard(db) {
+  const now = new Date();
+  const [environment,water,trend] = await db.batch([
+    db.prepare('SELECT * FROM environment ORDER BY measured_at DESC,id DESC LIMIT 1'),
+    db.prepare('SELECT * FROM water ORDER BY measured_at DESC,id DESC LIMIT 1'),
+    db.prepare(`SELECT unixepoch(measured_at)/300*300 AS bucket,avg(temperature) AS temperature,
+      avg(humidity) AS humidity,avg(light_raw) AS light_raw FROM environment
+      WHERE measured_at >= ? GROUP BY bucket ORDER BY bucket`).bind(new Date(+now-86400000).toISOString())
+  ]);
+  return Response.json({server_time:now,environment:environment.results[0] ?? null,
+    water:water.results[0] ?? null,trend:trend.results},{headers:{'Cache-Control':'no-store'}});
+}
+
+function csvLine(row, kind) {
+  return columns[kind].map(key => {
+    let value = String(row[key]);
+    if (key === 'note' && /^[=+@-]/.test(value.trimStart())) value = "'" + value;
+    return '"' + value.replaceAll('"','""') + '"';
+  }).join(',')+'\r\n';
+}
+
+async function history(db, params) {
+  const kind = params.get('kind') || 'environment';
+  if (!Object.hasOwn(columns,kind)) return error('未知紀錄類型');
+  const sql = 'SELECT * FROM '+kind+' ORDER BY measured_at DESC,id DESC';
+  if (params.get('format') !== 'csv') {
+    const rows = await db.prepare(sql+' LIMIT 100').all();
+    return Response.json({records:rows.results},{headers:{'Cache-Control':'no-store'}});
+  }
+  const encoder = new TextEncoder();
+  const header = kind === 'water' ? 'EC µS/cm,水溫 °C,pH,備註' : '溫度 °C,相對溼度 %,光線 ADC';
+  let last;
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(encoder.encode('\uFEFF量測時間 UTC,'+header+'\r\n'));
+    },
+    async pull(controller) {
+      const query = last ? db.prepare('SELECT * FROM '+kind+
+        ' WHERE (measured_at,id)<(?,?) ORDER BY measured_at DESC,id DESC LIMIT 1000')
+        .bind(last.measured_at,last.id) : db.prepare(sql+' LIMIT 1000');
+      const {results} = await query.all();
+      controller.enqueue(encoder.encode(results.map(row => csvLine(row,kind)).join('')));
+      last = results.at(-1);
+      if (results.length < 1000) controller.close();
+    }
+  });
+  return new Response(stream,{headers:{'Content-Type':'text/csv; charset=utf-8',
+    'Content-Disposition':'attachment; filename="'+kind+'.csv"'}});
+}
+
+export default {
+  async fetch(request,env) {
+    const url = new URL(request.url);
+    const path = url.pathname;
+    if (request.method === 'POST' && ['/api/water','/api/environment'].includes(path))
+      return save(request,env,path.slice(5));
+    if (request.method !== 'GET' && request.method !== 'HEAD') return error('不支援的操作',405);
+    if (path === '/api/dashboard') return dashboard(env.DB);
+    if (path === '/api/history') return history(env.DB,url.searchParams);
+    const file = ['/', '/tablet','/tablet/'].includes(path) ? '/index.html' : path;
+    if (!Object.hasOwn(types,file)) return error('找不到頁面',404);
+    return new Response(assets[file],{headers:{'Content-Type':types[file]+'; charset=utf-8',
+      'Content-Security-Policy':"default-src 'self'; frame-ancestors 'none'",'Cache-Control':'no-cache'}});
+  }
+};

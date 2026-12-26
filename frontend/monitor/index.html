@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#075851">
+<title>水境｜環境與水質監控</title>
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/style.css">
+<script defer src="/app.js"></script>
+</head>
+<body>
+<header><nav>
+<a class="brand" href="/"><img src="/icon.svg" width="40" alt="">水境</a>
+<button id="overview" aria-pressed="true">監控總覽</button>
+<button id="history" aria-pressed="false">歷史紀錄</button>
+<a id="mode" href="/tablet">平板模式</a>
+<button id="full" hidden>全螢幕</button>
+</nav></header>
+<main>
+<div id="notice" role="status"></div>
+<div id="dashboard">
+<section class="hero">
+<svg viewBox="0 0 640 180" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+<defs><linearGradient id="sky"><stop stop-color="#075851"/><stop offset="1" stop-color="#64b8a7"/></linearGradient></defs>
+<path fill="url(#sky)" d="M0 0H640V180H0z"/>
+<circle cx="473" cy="76" r="43" fill="#ffe6a9"/>
+<path fill="#61ab97" d="M120 150Q260 110 344 71T494 94Q555 67 640 44V180H120"/>
+<path fill="#318b80" d="M140 150Q340 58 455 109Q540 98 640 67V180H140"/>
+<path fill="#135e5b" d="M100 150Q300 80 401 114T640 80V180H100"/>
+<path fill="#27958b" d="M0 122H640V180H0"/>
+<path stroke="#b1e9ce" stroke-linecap="round" stroke-width="2" d="M431 125h76m-61 6h42m-12 7h34m-74 6h47m-19 8h28m-132-17h35m155 5h34"/>
+<path fill="#074b49" d="M640 105Q594 120 560 155L501 180H640"/>
+<path fill="none" stroke="#164f4b" stroke-width="2.5" d="M345 40q9-1 13 6q6-8 14-8m12 17q7-1 10 4q3-6 10-6"/>
+</svg>
+<h1>環境與水質監控</h1>
+<div id="sync">連線中…</div>
+</section>
+<div class="heading"><h2>環境感測</h2><span id="envTime">等待感測器回報</span></div>
+<div class="grid" id="environment"></div>
+<div class="heading"><div><h2>水質量測</h2><small>WSensor EZ9902 · <span id="waterTime">尚未回報</span></small></div>
+<button class="primary" id="add">＋ 回報水質</button></div>
+<div class="grid" id="water"></div>
+<section class="panel">
+<div class="heading"><div><h2>環境趨勢</h2><small>近 24 小時 · 每 5 分鐘平均</small></div>
+<select id="metric" aria-label="趨勢指標"><option value="temperature">氣溫 °C</option><option value="humidity">相對溼度 %</option><option value="light_raw">光線 ADC</option></select></div>
+<canvas id="chart" role="img" aria-label="環境趨勢圖"></canvas>
+</section>
+</div>
+<section id="records" hidden>
+<div class="heading"><h1>歷史紀錄</h1><a id="export" class="primary">匯出全部 CSV</a></div>
+<select id="kind" aria-label="紀錄類型"><option value="environment">環境感測</option><option value="water">水質量測</option></select>　<small>最新 100 筆</small>
+<div class="panel scroll"><table><thead></thead><tbody></tbody></table></div>
+</section>
+</main>
+<dialog id="entry" aria-labelledby="title">
+<form id="form">
+<h2 id="title">回報水質</h2><small>請依 WSensor EZ9902 顯示的讀值與單位填寫。</small>
+<label>量測時間<input type="datetime-local" name="measured_at" required></label>
+<label for="ec">電導度 EC</label><div class="pair">
+<input id="ec" name="ec" type="number" inputmode="decimal" min="0" step="any" required>
+<select name="ec_unit" aria-label="電導度單位"><option value="uS/cm">µS/cm</option><option value="mS/cm">mS/cm</option></select></div>
+<div class="pair"><label>水溫 °C<input name="water_temperature" type="number" min="-20" max="100" step="any" required></label>
+<label>酸鹼值 pH<input name="ph" type="number" inputmode="decimal" min="0" max="14" step="any" required></label></div>
+<label>備註（選填）<input name="note" maxlength="200"></label>
+<label>回報代碼<input type="password" name="code" autocomplete="off" required></label>
+<small>可在主機 data/settings.json 查看 operator_code</small>
+<p role="alert" id="error"></p>
+<div class="pair"><button type="button" id="cancel">取消</button><button class="primary" id="save">儲存紀錄</button></div>
+</form>
+</dialog>
+</body></html>

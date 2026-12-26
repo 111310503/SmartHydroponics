@@ -82,7 +82,7 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1"></script>
 
 <script>
-const API_HISTORY = 'http://127.0.0.1:8080/api/data/history?limit=50';// 看 app.py
+const API_HISTORY = (location.protocol === 'file:' ? 'http://127.0.0.1:8080' : '') + '/api/data/history?limit=50';
 const DIGITS  = { air_temp: 1, humidity: 0, water_temp: 1, ph: 1, ec: 1, light: 0 };
 
 const fmt = (v, d) => (v === null || v === undefined) ? '--' : Number(v).toFixed(d);

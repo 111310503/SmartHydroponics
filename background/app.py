@@ -9,14 +9,18 @@ from database.select_data import get_sensor_data
 from database.insert_data import insert_data
 
 from validators import validate_sensor_data, validate_limit
+from monitor import monitor, prepare_monitor
+from database.init_db import init_db
 
 
 
 
 app = Flask(__name__)
+app.config['MONITOR_KEYS'] = prepare_monitor()
+app.register_blueprint(monitor)
 
 # 允許前端跨來源存取資料
-CORS(app)
+CORS(app, resources={r"/api/data.*": {"origins": "*"}})
 
 
 # ========================================
@@ -111,4 +115,5 @@ def add_data():
 # 啟動 Flask 伺服器
 # ========================================
 if __name__ == '__main__':
+    init_db()
     app.run(port=8080)
