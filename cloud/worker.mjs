@@ -1,4 +1,5 @@
-const types = {'/index.html':'text/html','/style.css':'text/css','/app.js':'text/javascript','/icon.svg':'image/svg+xml'};
+const types = {'/index.html':'text/html','/style.css':'text/css','/app.js':'text/javascript',
+  '/plant.js':'text/javascript','/forest.json':'application/json','/icon.svg':'image/svg+xml'};
 const error = (message, status = 400) => Response.json({error:message},{status});
 const columns = {
   environment: ['measured_at','temperature','humidity','light_raw'],
@@ -105,8 +106,12 @@ export default {
     if (path === '/api/dashboard') return dashboard(env.DB);
     if (path === '/api/history') return history(env.DB,url.searchParams);
     const file = ['/', '/tablet','/tablet/'].includes(path) ? '/index.html' : path;
+    if (file === '/lettuce.jpg') {
+      const bytes = Uint8Array.from(atob(assets[file]), c => c.charCodeAt(0));
+      return new Response(bytes,{headers:{'Content-Type':'image/jpeg','Cache-Control':'public,max-age=3600'}});
+    }
     if (!Object.hasOwn(types,file)) return error('找不到頁面',404);
     return new Response(assets[file],{headers:{'Content-Type':types[file]+'; charset=utf-8',
-      'Content-Security-Policy':"default-src 'self'; frame-ancestors 'none'",'Cache-Control':'no-cache'}});
+      'Content-Security-Policy':"default-src 'self'; img-src 'self' blob:; frame-ancestors 'none'",'Cache-Control':'no-cache'}});
   }
 };

@@ -8,6 +8,7 @@
 <title>水境｜環境與水質監控</title>
 <link rel="icon" href="/icon.svg">
 <link rel="stylesheet" href="/style.css">
+<script defer src="/plant.js"></script>
 <script defer src="/app.js"></script>
 </head>
 <body>
@@ -22,26 +23,45 @@
 <div id="notice" role="status"></div>
 <div id="dashboard">
 <section class="hero">
-<svg viewBox="0 0 640 180" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
-<defs><linearGradient id="sky"><stop stop-color="#075851"/><stop offset="1" stop-color="#64b8a7"/></linearGradient></defs>
-<path fill="url(#sky)" d="M0 0H640V180H0z"/>
-<circle cx="473" cy="76" r="43" fill="#ffe6a9"/>
-<path fill="#61ab97" d="M120 150Q260 110 344 71T494 94Q555 67 640 44V180H120"/>
-<path fill="#318b80" d="M140 150Q340 58 455 109Q540 98 640 67V180H140"/>
-<path fill="#135e5b" d="M100 150Q300 80 401 114T640 80V180H100"/>
-<path fill="#27958b" d="M0 122H640V180H0"/>
-<path stroke="#b1e9ce" stroke-linecap="round" stroke-width="2" d="M431 125h76m-61 6h42m-12 7h34m-74 6h47m-19 8h28m-132-17h35m155 5h34"/>
-<path fill="#074b49" d="M640 105Q594 120 560 155L501 180H640"/>
-<path fill="none" stroke="#164f4b" stroke-width="2.5" d="M345 40q9-1 13 6q6-8 14-8m12 17q7-1 10 4q3-6 10-6"/>
-</svg>
+<div class="eyebrow">SMART HYDROPONICS</div>
 <h1>環境與水質監控</h1>
 <div id="sync">連線中…</div>
 </section>
+<div class="workspace"><div class="sensors">
 <div class="heading"><h2>環境感測</h2><span id="envTime">等待感測器回報</span></div>
 <div class="grid" id="environment"></div>
 <div class="heading"><div><h2>水質量測</h2><small>WSensor EZ9902 · <span id="waterTime">尚未回報</span></small></div>
 <button class="primary" id="add">＋ 回報水質</button></div>
 <div class="grid" id="water"></div>
+</div>
+<section class="analysis">
+<div class="heading"><h2>AI 植株分析</h2><button id="clearPhoto" hidden>清除照片</button></div>
+<p>拍下整株，估算葉色與植株覆蓋率。</p>
+<label class="drop" id="drop">
+<input id="photo" type="file" accept="image/jpeg,image/png,image/webp">
+<svg viewBox="0 0 48 48" width="44" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<path d="M6 17q0-4 4-4h6l3-5h10l3 5h6q4 0 4 4v19q0 4-4 4H10q-4 0-4-4Z"/>
+<circle cx="24" cy="26" r="8"/></svg>
+<b>拍照或上傳照片</b>
+<small>也可拖曳 JPG、PNG 或 WebP · 15 MB 以內</small>
+</label>
+<div id="preview" hidden>
+<canvas id="plantImage" aria-label="植株照片預覽"></canvas>
+<div class="pair"><button id="mask" hidden>查看辨識範圍</button><button id="replace">更換照片</button></div>
+</div>
+<p id="feedback" role="status"></p>
+<div id="report" hidden>
+<div class="results"><div>植株覆蓋率<b id="cover"></b></div><div>綠色占比<b id="green"></b></div><div>偏黃占比<b id="yellow"></b></div></div>
+<p id="summary"></p>
+<label class="baseline">＋ 選擇前次照片比較<input type="file" accept="image/jpeg,image/png,image/webp" id="previous"></label>
+<p id="comparison" role="status"></p>
+</div>
+<small class="privacy">照片僅在此裝置分析，關閉頁面後清除。</small>
+<details><summary>如何判讀結果</summary>
+請用自然光、素色背景，從正上方以相同距離拍攝同一株。覆蓋率是植株占整張照片的面積。綠色及偏黃比例以辨識到的植株為分母，其他色調另計。光源、背景或拍攝距離改變都會影響比較。這些數值無法判定病因或實際重量。
+<br>隨機森林模型使用 <a href="https://github.com/ai-agriculture-circuits-and-systems/vegann_multicrop_presence_segmentation" target="_blank" rel="noopener">VegAnn 農作物影像資料集</a> 訓練（CC BY 4.0）。</details>
+</section>
+</div>
 <section class="panel">
 <div class="heading"><div><h2>環境趨勢</h2><small>近 24 小時 · 每 5 分鐘平均</small></div>
 <select id="metric" aria-label="趨勢指標"><option value="temperature">氣溫 °C</option><option value="humidity">相對溼度 %</option><option value="light_raw">光線 ADC</option></select></div>
