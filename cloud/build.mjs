@@ -2,6 +2,11 @@ import { readFileSync, writeFileSync, mkdirSync, cpSync, existsSync } from 'node
 
 const directory = existsSync('monitor') ? 'monitor' : '../frontend/monitor';
 const assets = {};
+assets['/app.webmanifest'] = readFileSync(directory+'/app.webmanifest','utf8');
+for (const size of [180,192,512]) {
+  const path = '/icon-'+size+'.png';
+  assets[path] = readFileSync(directory+path,'base64');
+}
 for (const file of ['index.html', 'style.css', 'icon.svg', 'app.js', 'plant.js', 'growth.js', 'forest.json', 'lunar.js', 'calendar.js', 'lamp.js']) {
   assets['/' + file] = readFileSync(directory + '/' + file, 'utf8');
 }
