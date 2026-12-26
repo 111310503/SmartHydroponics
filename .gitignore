@@ -29,3 +29,5 @@ Thumbs.db
 data/
 firmware/hydro_node/settings.h
 cloud/dist/
+frontend/monitor/garden-*.jpg
+frontend/monitor/album.json

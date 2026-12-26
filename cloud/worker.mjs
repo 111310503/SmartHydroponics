@@ -1,5 +1,6 @@
 const types = {'/index.html':'text/html','/style.css':'text/css','/app.js':'text/javascript',
   '/growth.js':'text/javascript',
+  '/album.json':'application/json',
   '/calendar.js':'text/javascript','/lunar.js':'text/javascript','/lamp.js':'text/javascript',
   '/plant.js':'text/javascript','/forest.json':'application/json','/icon.svg':'image/svg+xml'};
 const error = (message, status = 400) => Response.json({error:message},{status});
@@ -140,7 +141,7 @@ export default {
     if (path === '/api/dashboard') return dashboard(env.DB);
     if (path === '/api/history') return history(env.DB,url.searchParams);
     const file = ['/', '/tablet','/tablet/'].includes(path) ? '/index.html' : path;
-    if (file === '/lettuce.jpg' || file === '/tower.jpg') {
+    if (file === '/lettuce.jpg' || file === '/tower.jpg' || (file.startsWith('/garden-') && Object.hasOwn(assets,file))) {
       const bytes = Uint8Array.from(atob(assets[file]), c => c.charCodeAt(0));
       return new Response(bytes,{headers:{'Content-Type':'image/jpeg','Cache-Control':'public,max-age=3600'}});
     }

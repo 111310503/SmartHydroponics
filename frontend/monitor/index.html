@@ -35,7 +35,7 @@
 <button id="calendarOpen" aria-haspopup="dialog">
   <span class="dateTile"><small id="solarMonth"></small><b id="solarDay"></b></span>
   <span class="calendarText"><b>農民曆</b><span id="todayLunar"></span><small id="todayTerm"></small></span>
-  <span class="viewMonth">查看月曆</span>
+  <span class="viewMonth">月曆與照片</span>
 </button>
 <section class="towerPanel" aria-label="水培塔補光燈">
   <button id="tower" type="button" aria-label="點擊水培塔切換補光燈" aria-pressed="false">
@@ -121,7 +121,7 @@
 </dialog>
 <dialog id="calendar" aria-labelledby="calendarTitle">
   <div class="calendarBar"><h2 id="calendarTitle">農民曆</h2>
-    <button id="goToday">今天</button><button id="closeCalendar" aria-label="關閉農民曆">×</button>
+    <button id="lastPhoto" hidden>最近照片</button><button id="goToday">今天</button><button id="closeCalendar" aria-label="關閉農民曆">×</button>
   </div>
   <div class="calendarLayout">
     <div>
@@ -132,9 +132,14 @@
       </div>
       <div class="monthGrid weekdays" aria-hidden="true"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>
       <div class="monthGrid" id="monthDays" role="group" aria-labelledby="monthTitle"></div>
+      <small id="photoLegend"></small>
     </div>
     <section class="dateInfo" aria-live="polite">
       <p id="chosenDate"></p>
+      <div id="dayAlbum">
+        <strong id="photoCount"></strong>
+        <div id="dayPhotos"></div>
+      </div>
       <h3 id="chosenLunar"></h3>
       <p id="chosenCycle"></p>
       <p id="chosenTerm"></p>
@@ -143,6 +148,11 @@
       <small>臺灣時間 · 傳統宜忌僅供民俗參考</small>
     </section>
   </div>
+</dialog>
+<dialog id="photoViewer" aria-labelledby="photoTitle">
+  <div class="calendarBar"><strong id="photoTitle"></strong><button id="photoClose" aria-label="關閉照片">×</button></div>
+  <img id="photoLarge" alt="">
+  <div class="monthBar"><button id="photoBack">‹ 上一張</button><button id="photoNext">下一張 ›</button></div>
 </dialog>
 <dialog id="entry" aria-labelledby="title">
 <form id="form">

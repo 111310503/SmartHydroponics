@@ -35,6 +35,63 @@
 
   let today;
   let selected;
+  const photos = new Map();
+  const viewer = byId('photoViewer');
+  let position = 0;
+  function showPhoto(index) {
+    const key = selected.toYmd();
+    const items = photos.get(key);
+    position = (index + items.length) % items.length;
+    const title = key+' · '+(position+1)+' / '+items.length;
+    byId('photoTitle').textContent = title;
+    byId('photoLarge').alt = '水培塔 '+title;
+    byId('photoLarge').src = items[position];
+    if (!viewer.open) viewer.showModal();
+  }
+  byId('photoClose').onclick = () => viewer.close();
+  byId('photoBack').onclick = () => showPhoto(position-1);
+  byId('photoNext').onclick = () => showPhoto(position+1);
+  viewer.onkeydown = e => {
+    if (e.key === 'ArrowLeft') showPhoto(position-1);
+    if (e.key === 'ArrowRight') showPhoto(position+1);
+  };
+  function showDay(key) {
+    const items = photos.get(key) || [];
+    const strip = byId('dayPhotos');
+    strip.replaceChildren();
+    byId('photoCount').textContent = items.length ? '生長照片 · '+items.length+' 張' : '這天沒有公開照片';
+    items.forEach((src,i) => {
+      const button = document.createElement('button');
+      const image = new Image();
+      image.alt = key+' 水培塔照片 '+(i+1);
+      image.src = src;
+      button.append(image);
+      button.onclick = () => showPhoto(i);
+      strip.append(button);
+    });
+  }
+  async function loadAlbum() {
+    try {
+      const response = await fetch('/album.json');
+      if (!response.ok) throw new Error();
+      const files = await response.json();
+      for (const file of files.sort()) {
+        const key = /^garden-(\d{4}-\d{2}-\d{2})-\d+\.jpg$/.exec(file)?.[1];
+        if (!key) continue;
+        if (!photos.has(key)) photos.set(key,[]);
+        photos.get(key).push('/'+file);
+      }
+      const latest = [...photos.keys()].pop();
+      if (latest) {
+        byId('lastPhoto').hidden = false;
+        byId('lastPhoto').onclick = () => render(Solar.fromYmd(...latest.split('-').map(Number)),true);
+        byId('photoLegend').textContent = '● 有生長照片 · 選日期查看，點照片放大';
+      }
+      if (dialog.open) render(selected);
+    } catch {
+      byId('photoLegend').textContent = '照片清單無法載入，請重新整理。';
+    }
+  }
   function refreshToday() {
     const key = taipei.format(new Date());
     if (today?.toYmd() === key) return;
@@ -77,11 +134,17 @@
       if (today.toYmd() === solar.toYmd()) button.setAttribute('aria-current','date');
       button.setAttribute('aria-pressed', day === date.getDay());
       button.setAttribute('aria-label',solar.toYmd()+' 農曆'+lunarDate(lunar)+' '+traditional(special || ''));
+      const items = photos.get(solar.toYmd());
+      if (items) {
+        button.classList.add('hasPhotos');
+        button.setAttribute('aria-label',button.getAttribute('aria-label')+'，'+items.length+' 張照片');
+      }
       button.onclick = () => render(solar,true);
       days.append(button);
     }
     if (focusDay) days.querySelector('[aria-pressed=true]').focus({preventScroll:true});
     const lunar = date.getLunar();
+    showDay(date.toYmd());
     byId('chosenDate').textContent = year+' 年 '+month+' 月 '+date.getDay()+' 日　星期'+weeks[date.getWeek()];
     byId('chosenLunar').textContent = dateText(lunar)+' '+traditional(lunar.getFestivals().join(' '));
     byId('chosenCycle').textContent = traditional('生肖'+lunar.getYearShengXiao()+' · '+
@@ -108,6 +171,7 @@
   byId('goToday').onclick = () => render(today);
   byId('closeCalendar').onclick = () => dialog.close();
   refreshToday();
+  loadAlbum();
   setInterval(refreshToday,30000);
   document.addEventListener('visibilitychange',refreshToday);
 })();

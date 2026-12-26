@@ -192,6 +192,26 @@ h2{font-size:18px}
 .custom{display:flex;gap:12px;margin:15px 0}
 .custom b{flex:none;align-self:start;text-align:center;width:30px;line-height:30px;background:#d2ebda;color:#075b4d;border-radius:50%}
 .avoid b{color:#9a4521;background:#f9e5dc}
+.monthGrid .hasPhotos{position:relative;background:#e3f3e9}
+.monthGrid .hasPhotos[aria-pressed=true]{background:#086b5c}
+.hasPhotos::after{content:"";position:absolute;right:9%;top:12%;width:7px;height:7px;background:#07806a;border-radius:50%}
+.hasPhotos[aria-pressed=true]::after{background:#ffe08a}
+#photoLegend{display:block;color:#076654;margin:10px 0}
+#lastPhoto{margin-left:auto}
+#dayAlbum{margin:8px 0;color:#10614e;font-size:14px}
+#dayPhotos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+#dayPhotos button{padding:0;overflow:hidden;background:#16382f}
+#dayPhotos img{display:block;width:100%;aspect-ratio:3/4;object-fit:contain}
+#photoViewer{width:min(590px,96%);max-height:96dvh;padding:12px;background:#102b25;color:white}
+#photoViewer::backdrop{background:#061510d9}
+#photoLarge{display:block;width:100%;height:calc(92dvh - 145px);object-fit:contain}
+#photoClose{font-size:25px}
+@media(max-width:500px){
+  .calendarBar button{font-size:14px;padding:4px 6px}
+  #calendarTitle{font-size:18px}
+  .dateInfo{padding:12px}
+  .hasPhotos::after{height:5px;width:5px}
+}
 @media(max-width:750px){
   .calendarLayout{grid-template-columns:1fr;gap:12px;margin-top:0}
   #calendar{padding:12px}
