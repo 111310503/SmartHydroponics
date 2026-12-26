@@ -9,6 +9,7 @@
 <link rel="icon" href="/icon.svg">
 <link rel="stylesheet" href="/style.css">
 <script defer src="/plant.js"></script>
+<script defer src="/growth.js"></script>
 <script defer src="/app.js"></script>
 <script defer src="/lamp.js"></script>
 <script defer src="/lunar.js"></script>
@@ -38,7 +39,7 @@
 </button>
 <section class="towerPanel" aria-label="水培塔補光燈">
   <button id="tower" type="button" aria-label="點擊水培塔切換補光燈" aria-pressed="false">
-    <img src="/tower.jpg" alt="四層水培塔與兩側補光燈">
+    <img src="/tower.jpg?v=2" alt="白色分節水培塔與交錯的黑色種植杯，兩側為模擬燈條">
   </button>
   <div class="lampControls">
     <h2>水培塔補光燈</h2>
@@ -80,7 +81,18 @@
 <p id="comparison" role="status"></p>
 </details>
 </div>
-<small class="privacy">照片僅在此裝置分析，關閉頁面後清除。</small>
+<small class="privacy">分析在本機完成。只有主動儲存的紀錄會保留在這個瀏覽器。</small>
+<details id="growth">
+<summary>生長紀錄 · 儲存與對照照片</summary>
+<p>可使用上方已選的照片，或另選相簿照片。另選照片只用來記錄，不會執行 AI 分析。</p>
+<label>拍攝日期<input id="shotDate" type="date" required></label>
+<label>塔號或觀察筆記<input id="shotNote" maxlength="160" placeholder="例如 A 塔，上層冒出新葉"></label>
+<label>另選同一天的照片（最多 4 張）<input type="file" id="albumPick" multiple accept="image/jpeg,image/png,image/webp"></label>
+<button type="button" id="saveShot">儲存在此裝置</button>
+<small>清除瀏覽器網站資料會刪除紀錄，請保留原檔。點照片可放大。</small>
+<p id="shotStatus" role="status"></p>
+<div id="timeline"></div>
+</details>
 <details><summary>如何判讀結果</summary>
 使用自然光和素色背景，固定拍攝高度與距離，讓整株入鏡。請自行確認四個角度，系統只能檢查照片是否重複。覆蓋率是植株占整張照片的面積。綠色與偏黃比例以各張辨識到的植株為分母。各項數值取四面平均，光線及構圖會影響結果，無法判定病因或實際重量。
 <br>隨機森林模型使用 <a href="https://github.com/ai-agriculture-circuits-and-systems/vegann_multicrop_presence_segmentation" target="_blank" rel="noopener">VegAnn 農作物影像資料集</a> 訓練（CC BY 4.0）。</details>

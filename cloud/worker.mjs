@@ -1,4 +1,5 @@
 const types = {'/index.html':'text/html','/style.css':'text/css','/app.js':'text/javascript',
+  '/growth.js':'text/javascript',
   '/calendar.js':'text/javascript','/lunar.js':'text/javascript','/lamp.js':'text/javascript',
   '/plant.js':'text/javascript','/forest.json':'application/json','/icon.svg':'image/svg+xml'};
 const error = (message, status = 400) => Response.json({error:message},{status});

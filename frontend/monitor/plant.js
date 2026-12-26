@@ -227,6 +227,14 @@
   }
 
   const today = makeSet('today','本次');
+  globalThis.growthPhotos = () => today.slots.flatMap((slot,i) => {
+    if (!slot.image) return [];
+    const canvas = document.createElement('canvas');
+    canvas.width = slot.image.width;
+    canvas.height = slot.image.height;
+    canvas.getContext('2d').putImageData(slot.image,0,0);
+    return [{label:directions[i],src:canvas.toDataURL('image/jpeg',0.9)}];
+  });
   const previous = makeSet('previous','前次');
   get('clearPhoto').onclick = reset;
   get('mask').onclick = () => {
