@@ -31,11 +31,6 @@
 <div id="sync">連線中…</div>
 </section>
 <div class="workspace"><div class="sensors">
-<div class="heading"><h2>環境感測</h2><span id="envTime">等待感測器回報</span></div>
-<div class="grid" id="environment"></div>
-<div class="heading"><div><h2>水質量測</h2><small>WSensor EZ9902 · <span id="waterTime">尚未回報</span></small></div>
-<button class="primary" id="add">＋ 回報水質</button></div>
-<div class="grid" id="water"></div>
 <button id="calendarOpen" aria-haspopup="dialog">
   <span class="dateTile"><small id="solarMonth"></small><b id="solarDay"></b></span>
   <span class="calendarText"><b>農民曆</b><span id="todayLunar"></span><small id="todayTerm"></small></span>
@@ -57,6 +52,11 @@
     <p id="lampStatus" role="status">點選水培塔或開關，預覽補光效果。</p>
   </div>
 </section>
+<div class="heading"><h2>環境感測</h2><span id="envTime">等待感測器回報</span></div>
+<div class="grid" id="environment"></div>
+<div class="heading"><div><h2>水質量測</h2><small>WSensor EZ9902 · <span id="waterTime">尚未回報</span></small></div>
+<button class="primary" id="add">＋ 回報水質</button></div>
+<div class="grid" id="water"></div>
 </div>
 <section class="analysis">
 <div class="heading"><h2>AI 植株分析</h2><button id="clearPhoto" hidden>清除照片</button></div>

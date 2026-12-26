@@ -30,7 +30,6 @@
 [hidden]{display:none!important}
 .eyebrow{letter-spacing:.18em;font-size:13px;color:#daf6b0;font-weight:700;margin-bottom:6px}
 .workspace{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(320px,1fr);gap:22px;margin-top:22px;align-items:start}
-.sensors .heading:first-child{margin-top:5px}
 .analysis{background:#fff;border:1px solid #dce7e4;border-radius:20px;padding:22px;box-shadow:0 6px 16px #213e3306}
 .analysis .heading{margin:0 0 5px}
 .analysis p,.analysis details{font-size:15px;color:#4f6860;line-height:1.7}
@@ -154,7 +153,7 @@ h2{font-size:18px}
 .primary{padding:11px 9px;font-size:14px;white-space:nowrap}
 .grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
-#calendarOpen{width:100%;display:flex;align-items:center;gap:16px;text-align:left;background:#fffdf6;border:1px solid #e1e4d3;border-radius:18px;margin-top:16px;padding:16px 20px}
+#calendarOpen{width:100%;display:flex;align-items:center;gap:16px;text-align:left;background:#fffdf6;border:1px solid #e1e4d3;border-radius:18px;padding:16px 20px}
 #calendarOpen:hover{background:#fcf9eb;border-color:#91aa92}
 .dateTile{display:grid;min-width:60px;text-align:center;background:white;border-radius:11px;overflow:hidden;box-shadow:0 1px 5px #11493620}
 .dateTile small{background:#176655;color:white;padding:2px}
