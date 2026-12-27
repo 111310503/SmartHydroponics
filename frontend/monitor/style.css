@@ -199,6 +199,10 @@ h2{font-size:18px}
 #photoLegend{display:block;color:#076654;margin:10px 0}
 #lastPhoto{margin-left:auto}
 #dayAlbum{margin:8px 0;color:#10614e;font-size:14px}
+.batchNav{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 10px}
+#calendar .batchNav button{padding:8px 2px;font-size:14px;min-height:44px;background:#edf6f0;color:#155841;border:1px solid #c5dfcf;border-radius:12px}
+#calendar .batchNav button[aria-pressed=true]{background:#10614e;color:white;border-color:#10614e}
+#dayPhotos.paired{grid-template-columns:repeat(2,minmax(0,1fr))}
 #dailyAI{margin:12px 0;padding:14px;background:#eaf6ee;border-radius:14px;color:#154839;line-height:1.55;text-align:left}
 #dailyAI strong{font-size:16px}
 #dailyAI p{font-size:14px;margin:6px 0 0;color:#285747}

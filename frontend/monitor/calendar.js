@@ -38,6 +38,16 @@
   const photos = new Map();
   const published = new Map();
   const uploads = new Map();
+  // Only the seven archived pairs have a two-photo protocol.
+  const firstBatch = ['10','11','12','17','18','20','23'].map(day=>'2026-11-'+day);
+  const batchOf = key => firstBatch.includes(key) ? 1 : key >= '2026-12-09' ? 2 : 0;
+  function openBatch(batch) {
+    const latest = [...published.keys()].filter(key=>batchOf(key)===batch).sort().pop();
+    const key = latest || (batch===1 ? firstBatch.at(-1) : '2026-12-09');
+    render(Solar.fromYmd(...key.split('-').map(Number)),true);
+  }
+  byId('batchOne').onclick = () => openBatch(1);
+  byId('batchTwo').onclick = () => openBatch(2);
   function addUploads(rows) {
     for (const {date,src} of rows) {
       if (!src.startsWith('/api/photos/')) continue;
@@ -101,12 +111,19 @@
     const items = photos.get(key) || [];
     const strip = byId('dayPhotos');
     const publicDay = date => [...(published.get(date)||[]),...(uploads.get(date)||[])];
-    const prior = [...photos.keys()].filter(date => date < key && publicDay(date).length >= 4).sort().pop();
-    window.dailyPlantReport(key, publicDay(key), prior, publicDay(prior));
+    const batch = batchOf(key);
+    const required = batch === 1 ? 2 : 4;
+    byId('batchOne').setAttribute('aria-pressed',String(batch===1));
+    byId('batchTwo').setAttribute('aria-pressed',String(batch===2));
+    const prior = [...photos.keys()].filter(date => date < key && batchOf(date) === batch &&
+      publicDay(date).length >= required).sort().pop();
+    window.dailyPlantReport(key, publicDay(key), prior, publicDay(prior),required);
+    strip.classList.toggle('paired',batch===1);
     strip.replaceChildren();
     byId('dailyResult').textContent = '';
     const localCount = window.growthByDate?.get(key)?.length || 0;
-    byId('photoCount').textContent = items.length ? '生長照片 · '+items.length+' 張'+(localCount ? '（本機 '+localCount+' 張）' : '') : '這天尚無照片';
+    const label = batch===1 ? '第一批小白菜' : batch===2 ? '第二批唐山萵苣' : '生長照片';
+    byId('photoCount').textContent = items.length ? label+' · '+items.length+' 張'+(localCount ? '（本機 '+localCount+' 張）' : '') : '這天尚無照片';
     items.forEach((src,i) => {
       const button = document.createElement('button');
       const image = new Image();

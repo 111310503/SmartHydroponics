@@ -99,7 +99,7 @@
     return result;
   }
 
-  async function dailyMetrics(urls,version) {
+  async function dailyMetrics(urls,version,required) {
     const forest = await loadForest();
     const seen = new Set(), valid = [], issues = new Map();
     for (const [i,url] of urls.entries()) {
@@ -116,11 +116,11 @@
       } else valid.push(row);
     }
     const mean = field => valid.reduce((sum,row)=>sum+row[field],0)/valid.length;
-    const stats = valid.length >= 4 ? {cover:mean('cover'),green:mean('green'),yellow:mean('yellow')} : null;
+    const stats = valid.length >= required ? {cover:mean('cover'),green:mean('green'),yellow:mean('yellow')} : null;
     return {stats,count:valid.length,issues};
   }
 
-  window.dailyPlantReport = async (date,urls,prior,previousUrls) => {
+  window.dailyPlantReport = async (date,urls,prior,previousUrls,required=4) => {
     const version = ++reportVersion;
     const panel = get('dailyAI');
     panel.hidden = !urls.length;
@@ -132,18 +132,19 @@
       panel.append(node);
       return node;
     }
-    line('每日 AI 分析 · '+date,'strong');
-    if (urls.length < 4) {
-      line('已有 '+urls.length+' 張公開照片，還差 '+(4-urls.length)+' 張。請拍齊'+directions.join('、')+'。');
+    line((required===2?'雙照 AI 分析 · ':'每日 AI 分析 · ')+date,'strong');
+    if (urls.length < required) {
+      line('已有 '+urls.length+' 張公開照片，還差 '+(required-urls.length)+' 張。'+
+        (required===2?'請補齊同日兩張照片。':'請拍齊'+directions.join('、')+'。'));
       return;
     }
     const status = line('正在分析 '+urls.length+' 張公開照片…');
     try {
-      const result = await dailyMetrics(urls,version);
+      const result = await dailyMetrics(urls,version,required);
       if (version !== reportVersion) return;
       const {stats,count,issues} = result;
       status.textContent = stats ? '採用 '+count+' / '+urls.length+' 張公開照片，取各張平均值。'
-        : '可用照片 '+count+' 張，還需 '+(4-count)+' 張才能分析。';
+        : '可用照片 '+count+' 張，還需 '+(required-count)+' 張才能分析。';
       for (const [reason,indices] of issues) line('第 '+indices.join('、')+' 張 · '+reason);
       if (!stats) return;
       const metrics = line('','div');
@@ -156,13 +157,14 @@
       }
       line(stats.yellow > .15 ? '偏黃區域較多，請先確認葉色和燈光，再對照水質紀錄。'
         : stats.green > .65 ? '辨識到的植株區域以綠色為主。' : '葉色較混雜，請確認背景是否也被辨識為植株。');
-      line('請自行確認四個方位。光線與拍攝距離會影響數值，覆蓋率變化不等於實際生長量。');
+      line((required===2?'僅比較同批小白菜的歷史照片。':'請自行確認四個方位。')+
+        '光線與拍攝距離會影響數值，覆蓋率變化不等於實際生長量。');
       if (!prior) return;
       const trend = line('正在比對 '+prior+' 的照片…');
-      const before = await dailyMetrics(previousUrls,version);
+      const before = await dailyMetrics(previousUrls,version,required);
       if (version !== reportVersion) return;
       if (!before.stats) {
-        trend.textContent = prior+' 可用照片不足 4 張，暫無法比較。';
+        trend.textContent = prior+' 可用照片不足 '+required+' 張，暫無法比較。';
         return;
       }
       const change = ((stats.cover-before.stats.cover)*100).toFixed(1);
