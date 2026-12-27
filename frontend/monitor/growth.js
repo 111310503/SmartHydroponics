@@ -110,13 +110,62 @@
   const daily = el('dailyDialog'), pending = [];
   const feedback = el('dailyError');
   let busy = false;
+  const overhead=()=>daily.dataset.top==='1';
+  const canvas=el('trayView'), total=el('seedTotal'), count=el('trayCount');
+  let shot,points=[],warning='',rows=0,cols=0;
+  function rate(){
+    const valid=total.value&&total.validity.valid&&count.value&&count.validity.valid;
+    el('trayResult').textContent='標記 '+points.length+' 株 · '+(valid&&+count.value<=+total.value?
+      '發芽率 '+(100*count.value/total.value).toFixed(1)+'%':'請核對粒數');
+    el('trayWarn').textContent=+count.value>+total.value&&total.value?'發芽粒數不能超過播種粒數。':
+      rows&&total.value&&rows*cols!==+total.value?'格數與播種粒數不同，請確認空穴。':warning;
+    if(+count.value>0&&el('trayStage').value==='播種')el('trayStage').value='出芽';
+  }
+  function paintPoints(){
+    const ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
+    ctx.putImageData(shot.frame,0,0);
+    ctx.strokeStyle='#fff9';ctx.lineWidth=2;
+    if(rows&&cols)for(let i=0;i<rows*cols;i++)ctx.strokeRect(i%cols*w/cols,Math.floor(i/cols)*h/rows,w/cols,h/rows);
+    for(const {x,y} of points){
+      ctx.beginPath();ctx.arc(x,y,Math.max(5,w*.019),0,2*Math.PI);
+      ctx.lineWidth=6;ctx.strokeStyle='#123831';ctx.stroke();
+      ctx.lineWidth=3;ctx.strokeStyle='#ffde52';ctx.stroke();
+    }
+    count.value=points.length;
+    rate();
+  }
+  function detect(){
+    const grid=el('trayMode').value==='grid';
+    el('trayGrid').hidden=!grid;
+    if(!shot)return;
+    rows=grid?+el('trayRows').value:0;cols=grid?+el('trayCols').value:0;
+    if(grid&&(!el('trayRows').validity.valid||!el('trayCols').validity.valid||!rows||!cols)){
+      el('trayWarn').textContent='排數和每排穴數請填 1～50 的整數。';return;
+    }
+    ({points,warning}=window.findSprouts(shot.frame,shot.forest,rows,cols));
+    paintPoints();
+  }
+  for(const id of ['trayMode','trayRows','trayCols'])el(id).onchange=detect;
+  el('trayReset').onclick=detect;
+  total.oninput=count.oninput=rate;
+  canvas.onclick=e=>{
+    if(busy||!shot)return;
+    const rect=canvas.getBoundingClientRect();
+    const x=(e.clientX-rect.left)*canvas.width/rect.width,y=(e.clientY-rect.top)*canvas.height/rect.height;
+    const index=points.findIndex(p=>Math.hypot(x-p.x,y-p.y)<canvas.width*16/rect.width);
+    if(index<0)points.push({x,y});else points.splice(index,1);
+    paintPoints();
+  };
   function controls(value) {
     busy = value;
+    for(const input of el('seedReview').querySelectorAll('input,select,button'))input.disabled=busy;
     for (const id of ['dailyClose','dailyLibrary','dailyCamera','dailyDate','dailyCode']) el(id).disabled = busy;
     el('dailySave').disabled = busy || !pending.length;
     for (const button of el('dailyPreview').children) button.disabled = busy;
   }
   function previews() {
+    el('seedReview').hidden=!overhead()||!pending.length;
+    if(!pending.length){shot=null;points=[];canvas.width=1;}
     const panel = el('dailyPreview');
     panel.replaceChildren();
     pending.forEach((item,i) => {
@@ -146,6 +195,9 @@
   async function pickDaily(event) {
     const files = Array.from(event.target.files);
     event.target.value = '';
+    if(overhead()&&files.length+pending.length>1){
+      feedback.textContent='請先點縮圖的 × 移除原照，再選一張俯視照。';return;
+    }
     if (files.length + pending.length > 4) {
       feedback.textContent = '一次最多 4 張，儲存後可再新增。';
       return;
@@ -155,6 +207,12 @@
     try {
       for (const file of files) {
         const photo = await preview(file,pending.length);
+        if(overhead()){
+          feedback.textContent='正在辨識綠芽…';
+          shot=await window.seedFrame(photo.blob);
+          canvas.width=shot.frame.width;canvas.height=shot.frame.height;
+          detect();
+        }
         pending.push({photo,url:URL.createObjectURL(photo.blob)});
       }
       feedback.textContent = '';
@@ -167,6 +225,14 @@
     if (!el('dailyDate').reportValidity() || !pending.length || busy) return;
     if (!el('dailyCode').reportValidity()) return;
     const date = el('dailyDate').value;
+    let nursery;
+    if(overhead()){
+      if(!total.reportValidity()||!count.reportValidity())return;
+      if(el('trayMode').value==='grid'&&(!el('trayRows').value||!el('trayCols').value||
+         !el('trayRows').reportValidity()||!el('trayCols').reportValidity()))return;
+      if(+count.value>+total.value){feedback.textContent='請核對發芽數和播種數。';return;}
+      nursery={day:date,sown:+total.value,sprouts:+count.value,stage:el('trayStage').value};
+    }
     const code = el('dailyCode').value.trim();
     if (!code) { feedback.textContent = '請輸入回報代碼。'; return; }
     controls(true);
@@ -185,8 +251,16 @@
         body:JSON.stringify({date,photos,batch:daily.dataset.batch==='3'?3:undefined})});
       const rows = await response.json();
       if (!response.ok) { feedback.textContent = rows.error || '上傳失敗'; return; }
+      let record;
+      if(nursery){
+        try{
+          const saved=await fetch('/api/nursery',{method:'POST',signal:controller.signal,
+            headers:{'Content-Type':'application/json',Authorization:'Bearer '+code},body:JSON.stringify(nursery)});
+          if(saved.ok)record=await saved.json();
+        }catch { /* Keep the successful photo and offer to retry only the record. */ }
+      }
       daily.close();
-      window.dispatchEvent(new CustomEvent('dailysaved',{detail:{date,rows}}));
+      window.dispatchEvent(new CustomEvent('dailysaved',{detail:{date,rows,record,partial:!record&&nursery}}));
     } catch {
       feedback.textContent = '無法確認上傳結果，請先重新開啟月曆查看，避免重複上傳。';
     } finally { clearTimeout(timer); controls(false); }

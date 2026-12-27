@@ -44,6 +44,12 @@
 <div id="sync">連線中…</div>
 </section>
 <div class="workspace"><div class="sensors">
+<section id="seedHome">
+  <div class="seedHeadline"><span>第三批 · 小白菜</span><span id="seedAge"></span></div>
+  <h2 id="seedToday">今日育苗</h2>
+  <p id="seedLatest">育苗海綿 · 目標 30 株</p>
+  <div class="seedActions"><button id="quickShot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3Z"/><circle cx="12" cy="13" r="4"/></svg>拍俯視照</button><button id="quickSeed">查看紀錄</button></div>
+</section>
 <button id="calendarOpen" aria-haspopup="dialog">
   <span class="dateTile"><small id="solarMonth"></small><b id="solarDay"></b></span>
   <span class="calendarText"><b>農民曆</b><span id="todayLunar"></span><small id="todayTerm"></small></span>
@@ -197,10 +203,22 @@
   </div>
   <input id="cameraFile" type="file" accept="image/*" capture="environment" hidden>
   <input id="libraryFiles" type="file" accept="image/*" multiple hidden>
-  <small>一次可加 1～4 張，每張最多 15 MB。點縮圖上的 × 可移除。</small>
+  <small id="dailyLimit">一次可加 1～4 張，每張最多 15 MB。點縮圖上的 × 可移除。</small>
   <small id="towerHint">第一批小白菜的歷史日期採用雙照分析。其他日期請拍齊左前、右前、左後、右後，同日滿 4 張不同的公開照片後自動分析。系統無法辨認方位。</small>
-  <small id="seedHint" hidden>第三批小白菜 · 建議每天從同一高度拍攝整盤海綿。發芽率依實際填寫的粒數計算。四角度 AI 分析需左前、右前、左後、右後各一張。</small>
+  <small id="seedHint" hidden>從正上方拍一張，整盤入鏡、四邊對齊，避開綠色背景。每張最多 15 MB。</small>
   <div id="dailyPreview"></div>
+  <section id="seedReview" hidden>
+    <label>實際播種總粒數<input id="seedTotal" type="number" min="1" max="9999" inputmode="numeric" placeholder="請填入實際粒數" required></label>
+    <label>辨識方式<select id="trayMode"><option value="auto">自動找苗</option><option value="grid">依穴位計算（每穴一粒）</option></select></label>
+    <div id="trayGrid" hidden><label>排數<input id="trayRows" type="number" min="1" max="50" value="5"></label><label>每排穴數<input id="trayCols" type="number" min="1" max="50" value="6"></label></div>
+    <canvas id="trayView" aria-label="幼苗辨識結果，點選照片可增減標記"></canvas>
+    <strong id="trayResult" role="status"></strong>
+    <p id="trayWarn"></p>
+    <small>點照片補標或移除。AI 只辨識可見綠芽，白色胚根、重疊葉片或同穴多苗需人工核對。</small>
+    <label>確認累計發芽粒數<input type="number" id="trayCount" min="0" inputmode="numeric" required></label>
+    <label>觀察階段<select id="trayStage"><option>播種</option><option>出芽</option><option>子葉</option><option>真葉</option></select></label>
+    <button id="trayReset" type="button">恢復 AI 估算</button>
+  </section>
   <label>回報代碼<input id="dailyCode" type="password" required autocomplete="off" placeholder="與水質回報使用相同代碼"></label>
   <p id="dailyPrivacy">上傳後所有訪客都能看到照片。請確認照片不含個人資料。如要私下記錄，請使用「AI 分析」的生長紀錄。</p>
   <p id="dailyError" role="alert"></p>

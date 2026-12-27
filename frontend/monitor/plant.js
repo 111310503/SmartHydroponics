@@ -212,7 +212,7 @@
     const finding=add('p','正在讀取當日量測…');
     const actual=add('p','');
     if (batch===3) {
-      add('p','育苗期以人工點數記錄發芽率。固定拍攝距離，方便比較子葉與真葉。水培塔的營養液紀錄不套用到育苗海綿。');
+      add('p','育苗期用一張俯視照估算可見綠芽，核對後依播種粒數計算發芽率。移植後再拍四個角度。');
       try {
         const response=await fetch('/api/history?day='+day,{signal:control.signal,cache:'no-store'});
         if(!response.ok) throw new Error();
@@ -258,6 +258,53 @@
       finding.textContent='無法讀取當日量測，請重新選取日期。下方為參考值。';
     } finally {clearTimeout(timer);}
   };
+
+  // Use the existing leaf classifier before grouping green pixels into seedlings.
+  function findSprouts(frame,forest,rows,cols) {
+    const {width:w,height:h,data}=frame, n=w*h;
+    const mask=new Uint8Array(n), queue=new Int32Array(n);
+    let green=0, clipped=0;
+    for(let i=0;i<n;i++){
+      const r=data[4*i],g=data[4*i+1],b=data[4*i+2];
+      if(Math.max(r,g,b)<25||Math.min(r,g,b)>250) clipped++;
+      if(g>=48 && g-r>=5 && g-b>=15 && g>b*1.2 &&
+        probability([r,g,b,g-r,g-b,r-b,(2*g-r-b)/(r+g+b+1)],forest)>.55){
+        mask[i]=1; green++;
+      }
+    }
+    const parts=[];
+    for(let i=0;i<n;i++){
+      if(!mask[i])continue;
+      let head=0,end=1,x=0,y=0;
+      queue[0]=i; mask[i]=0;
+      while(head<end){
+        const j=queue[head++],a=j%w,b=Math.floor(j/w);
+        x+=a;y+=b;
+        for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+          const k=j+dy*w+dx;
+          if(a+dx>=0&&a+dx<w&&mask[k]){mask[k]=0;queue[end++]=k;}
+        }
+      }
+      if(end>=Math.max(6,n*.000035))parts.push({x:x/end,y:y/end,size:end});
+    }
+    const grid=rows*cols>0;
+    const cell=(x,y)=>Math.floor(y*rows/h)*cols+Math.floor(x*cols/w);
+    const points=[];
+    for(const p of parts.sort((a,b)=>b.size-a.size)){
+      const other=points.find(q=>grid?cell(p.x,p.y)===cell(q.x,q.y):
+        Math.hypot(p.x-q.x,p.y-q.y)<Math.min(w,h)*.036);
+      if(!other)points.push(p);
+      else {
+        const ratio=p.size/(p.size+other.size);
+        other.x+=(p.x-other.x)*ratio;other.y+=(p.y-other.y)*ratio;other.size+=p.size;
+      }
+    }
+    return {points,warning:clipped/n>.85?'曝光不佳，請重拍或手動核對。':
+      green/n>.36?'綠色面積過大，請檢查背景與葉片重疊。':
+      !points.length?'尚未辨識到綠芽，請確認有無白色胚根。':''};
+  }
+  window.seedFrame=async blob=>({frame:await readPhoto(blob,720),forest:await loadForest()});
+  window.findSprouts=findSprouts;
 
   function paint(slot, image) {
     slot.canvas.hidden = !image;

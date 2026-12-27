@@ -201,6 +201,25 @@ h2{font-size:18px}
 #dayAlbum{margin:8px 0;color:#10614e;font-size:14px}
 .batchNav{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 10px}
 #batchThree{grid-column:1/-1}
+#seedHome{padding:18px;border-radius:18px;background:linear-gradient(115deg,#e3f6e5,#f6f9e7);border:1px solid #c7e6cf;color:#103f35;margin-bottom:14px}
+.seedHeadline,.seedActions,#trayGrid{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.seedHeadline{font-size:14px;font-weight:700;color:#21614b}
+#seedAge{border-radius:18px;background:#fff;padding:5px 12px}
+#seedHome h2{font-size:clamp(20px,4vw,25px);margin:8px 0 4px;color:#103f35}
+#seedLatest{font-size:14px;color:#355e50;margin:0 0 14px}
+.seedActions button,#trayReset{border-radius:12px;min-height:46px;padding:9px 12px;font-size:15px;color:#105741;background:white}
+#quickShot{display:flex;align-items:center;justify-content:center;gap:8px;flex:1;background:#086652;color:white}
+#quickShot svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8}
+#seedReview{padding:14px;background:#eff7f2;border-radius:14px;margin:12px 0}
+#seedReview label{font-size:14px;display:grid;gap:4px;margin:6px 0;min-width:0}
+#seedReview input,#seedReview select{width:100%;min-width:0;border-radius:10px;border:1px solid #accabf;color:#103f35;padding:10px;background:white;font-size:16px}
+#trayView{width:100%;display:block;margin:12px auto;border-radius:8px;cursor:crosshair;touch-action:manipulation}
+#trayResult{font-size:18px;color:#065d48}
+#trayWarn{color:#894109;font-size:14px;margin:6px 0}
+#dailyDialog[data-top="1"] #dailyPreview button{height:54px;width:54px}
+#dailyDialog[data-top="1"] #dailyPreview img{height:100%;object-fit:cover}
+#dailyDialog .photoBar{position:sticky;top:0;z-index:3;background:white}
+#seedReview small,#seedHint{font-size:14px;line-height:1.55}
 #nursery{background:white;color:#174b3b;border:1px solid #c8e2cb;border-radius:14px;padding:14px;margin:10px 0 14px;text-align:left}
 #nursery strong{font-size:18px;color:#095942}
 #nursery p{margin:3px 0;font-size:14px;color:#285747}

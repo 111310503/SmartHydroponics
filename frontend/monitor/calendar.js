@@ -42,6 +42,16 @@
   const sowDay = '2026-12-27';
   let nurseryMode = true, seedReady = false, editingDay, revision = 0;
   const seedPanel = byId('nursery');
+  const latestSeed=key=>seedRows.get([...seedRows.keys()].filter(d=>d<=key).sort().pop());
+  const overhead=key=>batchOf(key)===3 && latestSeed(key)?.stage!=='移植';
+  function updateHome(){
+    const key=taipei.format(new Date()),row=latestSeed(key);
+    byId('seedAge').textContent='第 '+Math.round((Date.parse(key)-Date.parse(sowDay))/86400000)+' 天';
+    byId('seedToday').textContent=row?.sprouts!=null ?
+      '發芽 '+row.sprouts+' / '+row.sown+' 粒 · '+(100*row.sprouts/row.sown).toFixed(1)+'%' : '今日育苗';
+    byId('seedLatest').textContent=row?row.day+' · '+row.stage+(row.day===key?' · 已回報':' · 最近紀錄'):'育苗海綿 · 目標 30 株';
+    byId('quickShot').lastChild.textContent=row?.stage==='移植'?'新增照片':'拍俯視照';
+  }
   function seedInfo(key) {
     const row = seedRows.get(key);
     const previous = [...seedRows.keys()].filter(d=>d<key).sort().pop();
@@ -79,6 +89,7 @@
       seedRows.clear();
       for (const row of rows) seedRows.set(row.day,row);
       seedReady=true;
+      updateHome();
       if (dialog.open) render(selected);
     } catch {
       if(ticket===revision) byId('seedSummary').textContent='讀取失敗，請重新開啟農民曆。';
@@ -100,6 +111,7 @@
       if (!response.ok) {if(day===editingDay)msg.textContent=row.error;return;}
       revision++;
       seedRows.set(day,row);
+      updateHome();
       if (day===editingDay) byId('seedEdit').open=false;
       render(selected);
       if(day===editingDay)msg.textContent='已儲存 '+day+' 的育苗紀錄';
@@ -155,19 +167,41 @@
   window.addEventListener('growthchange',combinePhotos);
   byId('addDaily').onclick = () => {
     const seed=batchOf(selected.toYmd())===3;
+    const key=selected.toYmd(), top=overhead(key);
+    const row=latestSeed(key);
+    byId('dailyDialog').dataset.top=top?'1':'0';
+    byId('dailyDate').readOnly=seed;
+    byId('libraryFiles').multiple=!top;
+    byId('dailyLimit').hidden=top;
+    byId('seedTotal').value=byId('sown').value||row?.sown||'';
+    byId('trayStage').value=row?.stage==='移植'?'播種':row?.stage||'播種';
+    byId('dailySave').textContent=top?'公開照片並儲存育苗紀錄':'公開上傳照片';
     byId('dailyDialog').dataset.batch=seed?'3':'';
     byId('dailyDate').min=seed?sowDay:'1901-01-01';
-    byId('dailyTitle').textContent=seed?'新增育苗照片':'新增每日照片';
-    byId('seedHint').hidden=!seed;
-    byId('towerHint').hidden=seed;
+    byId('dailyTitle').textContent=top?'俯視照 · 發芽辨識':'新增每日照片';
+    byId('seedHint').hidden=!top;
+    byId('towerHint').hidden=top;
     byId('dailyDate').value = selected.toYmd();
     byId('dailyDialog').showModal();
   };
   window.addEventListener('dailysaved',({detail}) => {
+    if(detail.record){
+      revision++;
+      seedReady=true;
+      seedRows.set(detail.date,detail.record);
+      byId('seedEdit').open=false;
+      updateHome();
+    }
     nurseryMode=detail.rows[0]?.batch===3;
     addUploads(detail.rows);
     render(Solar.fromYmd(...detail.date.split('-').map(Number)));
-    byId('dailyResult').textContent = '已公開上傳 '+detail.rows.length+' 張照片';
+    byId('dailyResult').textContent = detail.partial?'照片已上傳，數量儲存失敗。請用「填寫育苗紀錄」補登，不必重傳照片。':detail.record?'已儲存俯視照與發芽紀錄':'已公開上傳 '+detail.rows.length+' 張照片';
+    if(detail.partial){
+      byId('seedEdit').open=true;
+      byId('sown').value=detail.partial.sown;
+      byId('sprouts').value=detail.partial.sprouts;
+      byId('seedStage').value=detail.partial.stage;
+    }
     byId('dayAlbum').scrollIntoView({block:'nearest'});
   });
   const viewer = byId('photoViewer');
@@ -198,15 +232,16 @@
     if (batch===3) seedInfo(key);
     else {editingDay=null;byId('seedCode').value='';}
     byId('batchThree').setAttribute('aria-pressed',String(batch===3));
-    byId('addDaily').textContent=batch===3?'＋ 新增育苗照片':'＋ 新增每日照片';
+    byId('addDaily').textContent=overhead(key)?'＋ 俯視照辨識發芽數':'＋ 新增每日照片';
+    byId('addDaily').disabled=batch===3&&key>taipei.format(new Date());
     const required = batch === 1 ? 2 : 4;
     byId('batchOne').setAttribute('aria-pressed',String(batch===1));
     byId('batchTwo').setAttribute('aria-pressed',String(batch===2));
     const prior = [...photos.keys()].filter(date => date < key && batchOf(date) === batch &&
       publicDay(date).length >= required).sort().pop();
-    const observation = window.dailyPlantReport(key, publicDay(key), prior, publicDay(prior),required);
+    const observation = window.dailyPlantReport(key, overhead(key)?[]:publicDay(key), prior, publicDay(prior),required);
     window.cropContextReport(key,batch,observation);
-    strip.classList.toggle('paired',batch===1);
+    strip.classList.toggle('paired',batch===1||overhead(key));
     strip.replaceChildren();
     byId('dailyResult').textContent = '';
     const localCount = batch===3?0:window.growthByDate?.get(key)?.length || 0;
@@ -324,7 +359,17 @@
   byId('nextMonth').onclick = () => moveMonth(1);
   byId('goToday').onclick = () => render(today);
   byId('closeCalendar').onclick = () => dialog.close();
+  function quickSeed(){
+    nurseryMode=true;
+    combinePhotos();
+    byId('calendarOpen').click();
+    seedPanel.scrollIntoView({block:'center'});
+  }
+  byId('quickSeed').onclick=quickSeed;
+  byId('quickShot').onclick=()=>{quickSeed();byId('addDaily').click();};
   refreshToday();
+  updateHome();
+  loadSeeds();
   loadAlbum();
   setInterval(refreshToday,30000);
   document.addEventListener('visibilitychange',refreshToday);
