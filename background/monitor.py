@@ -9,6 +9,7 @@ from pathlib import Path
 
 from flask import Blueprint, Response, current_app, jsonify, request, send_from_directory
 import lamp
+import daily_photos
 from database.connection import get_connection
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -29,9 +30,35 @@ def prepare_monitor():
             json.dump(dict(operator_code=secrets.token_urlsafe(12),
                            device_token=secrets.token_urlsafe(24)), file, indent=2)
     with closing(get_connection()) as db:
+        daily_photos.setup(db)
         for name in ('0000_monitor.sql', '0001_lamp.sql'):
             db.executescript((ROOT / 'cloud/drizzle' / name).read_text(encoding='utf8'))
     return json.loads(path.read_text())
+
+
+@monitor.route('/api/photos', methods=['GET','POST'])
+def daily_album():
+    with closing(get_connection()) as db, db:
+        if request.method != 'POST':
+            return jsonify(daily_photos.listing(db)), 200, {'Cache-Control':'no-store'}
+        expected = 'Bearer ' + current_app.config['MONITOR_KEYS']['operator_code']
+        if not secrets.compare_digest(request.headers.get('Authorization','').encode(), expected.encode()):
+            return jsonify(error='回報代碼不正確'), 401
+        if not 0 < (request.content_length or 0) <= 6000000:
+            return jsonify(error='照片過大或格式不符'), 413
+        try:
+            return jsonify(daily_photos.save(db,request.get_json(silent=True))), 201
+        except ValueError as exc:
+            return jsonify(error=str(exc)), 400
+
+
+@monitor.get('/api/photos/<int:key>.jpg')
+def daily_picture(key):
+    with closing(get_connection()) as db:
+        data = daily_photos.picture(db,key)
+        if not data:
+            return jsonify(error='找不到照片'), 404
+        return Response(data, mimetype='image/jpeg', headers={'X-Content-Type-Options':'nosniff'})
 
 
 @monitor.get('/api/lamp')

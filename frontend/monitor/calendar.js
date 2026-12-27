@@ -36,6 +36,48 @@
   let today;
   let selected;
   const photos = new Map();
+  const published = new Map();
+  const uploads = new Map();
+  function addUploads(rows) {
+    for (const {date,src} of rows) {
+      if (!src.startsWith('/api/photos/')) continue;
+      if (!uploads.has(date)) uploads.set(date,[]);
+      if (!uploads.get(date).includes(src)) uploads.get(date).push(src);
+    }
+    combinePhotos();
+  }
+  async function refreshUploads() {
+    try {
+      const response = await fetch('/api/photos',{cache:'no-store'});
+      if (!response.ok) throw new Error();
+      addUploads(await response.json());
+    } catch { byId('photoLegend').textContent = '無法更新每日照片，請重新開啟農民曆。'; }
+  }
+  function combinePhotos() {
+    photos.clear();
+    for (const source of [published,uploads,window.growthByDate || new Map()]) {
+      for (const [date,urls] of source) {
+        if (date >= '1901-01-01' && date <= '2100-12-31')
+          photos.set(date,[...(photos.get(date) || []),...urls]);
+      }
+    }
+    const latest = [...photos.keys()].sort().pop();
+    byId('lastPhoto').hidden = !latest;
+    byId('lastPhoto').onclick = () => render(Solar.fromYmd(...latest.split('-').map(Number)),true);
+    byId('photoLegend').textContent = latest ? '● 有生長照片 · 選日期查看，點照片放大' : '';
+    if (dialog.open) render(selected);
+  }
+  window.addEventListener('growthchange',combinePhotos);
+  byId('addDaily').onclick = () => {
+    byId('dailyDate').value = selected.toYmd();
+    byId('dailyDialog').showModal();
+  };
+  window.addEventListener('dailysaved',({detail}) => {
+    addUploads(detail.rows);
+    render(Solar.fromYmd(...detail.date.split('-').map(Number)));
+    byId('dailyResult').textContent = '已公開上傳 '+detail.rows.length+' 張照片';
+    byId('dayAlbum').scrollIntoView({block:'nearest'});
+  });
   const viewer = byId('photoViewer');
   let position = 0;
   function showPhoto(index) {
@@ -59,12 +101,15 @@
     const items = photos.get(key) || [];
     const strip = byId('dayPhotos');
     strip.replaceChildren();
-    byId('photoCount').textContent = items.length ? '生長照片 · '+items.length+' 張' : '這天沒有公開照片';
+    byId('dailyResult').textContent = '';
+    const localCount = window.growthByDate?.get(key)?.length || 0;
+    byId('photoCount').textContent = items.length ? '生長照片 · '+items.length+' 張'+(localCount ? '（本機 '+localCount+' 張）' : '') : '這天尚無照片';
     items.forEach((src,i) => {
       const button = document.createElement('button');
       const image = new Image();
       image.alt = key+' 水培塔照片 '+(i+1);
       image.src = src;
+      if (src.startsWith('blob:')) button.className = 'localPhoto';
       button.append(image);
       button.onclick = () => showPhoto(i);
       strip.append(button);
@@ -78,18 +123,13 @@
       for (const file of files.sort()) {
         const key = /^garden-(\d{4}-\d{2}-\d{2})-\d+\.jpg$/.exec(file)?.[1];
         if (!key) continue;
-        if (!photos.has(key)) photos.set(key,[]);
-        photos.get(key).push('/'+file);
+        if (!published.has(key)) published.set(key,[]);
+        published.get(key).push('/'+file);
       }
-      const latest = [...photos.keys()].pop();
-      if (latest) {
-        byId('lastPhoto').hidden = false;
-        byId('lastPhoto').onclick = () => render(Solar.fromYmd(...latest.split('-').map(Number)),true);
-        byId('photoLegend').textContent = '● 有生長照片 · 選日期查看，點照片放大';
-      }
-      if (dialog.open) render(selected);
+      combinePhotos();
     } catch {
-      byId('photoLegend').textContent = '照片清單無法載入，請重新整理。';
+      combinePhotos();
+      byId('photoLegend').textContent = '公開照片無法載入，目前只顯示本機照片。';
     }
   }
   function refreshToday() {
@@ -165,6 +205,7 @@
     refreshToday();
     render(today);
     dialog.showModal();
+    refreshUploads();
   };
   byId('prevMonth').onclick = () => moveMonth(-1);
   byId('nextMonth').onclick = () => moveMonth(1);

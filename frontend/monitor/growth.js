@@ -25,6 +25,7 @@
 
   const urls = [];
   function draw(rows) {
+    const local = new Map();
     list.replaceChildren();
     urls.splice(0).forEach(url => URL.revokeObjectURL(url));
     if (!rows.length) list.textContent = '尚無生長紀錄';
@@ -38,6 +39,8 @@
         const link = document.createElement('a'), img = new Image();
         const url = URL.createObjectURL(photo.blob);
         urls.push(url);
+        if (!local.has(row.date)) local.set(row.date,[]);
+        local.get(row.date).push(url);
         link.href = url;
         link.target = '_blank';
         link.rel = 'noopener';
@@ -60,11 +63,13 @@
       card.append(title,strip,remove);
       list.append(card);
     }
+    window.growthByDate = local;
+    window.dispatchEvent(new Event('growthchange'));
   }
 
   async function preview(file,i) {
-    if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 15*1024*1024)
-      throw new Error('請選擇 15 MB 內的 JPG、PNG 或 WebP。');
+    if (!/^image\/(jpeg|png|webp|heic|heif)$/.test(file.type) || file.size > 15*1024*1024)
+      throw new Error('請選擇 15 MB 內的照片，建議使用 JPG、PNG 或 WebP。');
     const img = await createImageBitmap(file);
     const scale = Math.min(1,1200/Math.max(img.width,img.height));
     const c = document.createElement('canvas');
@@ -102,6 +107,90 @@
   };
 
   save.disabled = true;
+  const daily = el('dailyDialog'), pending = [];
+  const feedback = el('dailyError');
+  let busy = false;
+  function controls(value) {
+    busy = value;
+    for (const id of ['dailyClose','dailyLibrary','dailyCamera','dailyDate','dailyCode']) el(id).disabled = busy;
+    el('dailySave').disabled = busy || !pending.length;
+    for (const button of el('dailyPreview').children) button.disabled = busy;
+  }
+  function previews() {
+    const panel = el('dailyPreview');
+    panel.replaceChildren();
+    pending.forEach((item,i) => {
+      const button = document.createElement('button'), image = new Image();
+      image.src = item.url;
+      image.alt = '移除第 '+(i+1)+' 張';
+      button.append(image);
+      button.onclick = () => {
+        URL.revokeObjectURL(item.url);
+        pending.splice(i,1);
+        feedback.textContent = '';
+        previews();
+      };
+      panel.append(button);
+    });
+    controls(false);
+  }
+  daily.oncancel = e => { if (busy) e.preventDefault(); };
+  daily.onclose = () => {
+    for (const item of pending.splice(0)) URL.revokeObjectURL(item.url);
+    el('dailyCode').value = feedback.textContent = '';
+    previews();
+  };
+  el('dailyClose').onclick = () => daily.close();
+  el('dailyCamera').onclick = () => el('cameraFile').click();
+  el('dailyLibrary').onclick = () => el('libraryFiles').click();
+  async function pickDaily(event) {
+    const files = Array.from(event.target.files);
+    event.target.value = '';
+    if (files.length + pending.length > 4) {
+      feedback.textContent = '一次最多 4 張，儲存後可再新增。';
+      return;
+    }
+    controls(true);
+    feedback.textContent = '正在處理照片…';
+    try {
+      for (const file of files) {
+        const photo = await preview(file,pending.length);
+        pending.push({photo,url:URL.createObjectURL(photo.blob)});
+      }
+      feedback.textContent = '';
+    } catch (e) {
+      feedback.textContent = e.name === 'Error' ? e.message : '無法讀取這張照片，請改選 JPG 或 PNG。';
+    } finally { previews(); }
+  }
+  el('cameraFile').onchange = el('libraryFiles').onchange = pickDaily;
+  el('dailySave').onclick = async () => {
+    if (!el('dailyDate').reportValidity() || !pending.length || busy) return;
+    if (!el('dailyCode').reportValidity()) return;
+    const date = el('dailyDate').value;
+    const code = el('dailyCode').value.trim();
+    if (!code) { feedback.textContent = '請輸入回報代碼。'; return; }
+    controls(true);
+    feedback.textContent = '正在上傳…';
+    const controller = new AbortController();
+    const timer = setTimeout(()=>controller.abort(),60000);
+    try {
+      const photos = await Promise.all(pending.map(({photo})=>new Promise((resolve,reject)=>{
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result.split(',')[1]);
+        reader.onerror = reject;
+        reader.readAsDataURL(photo.blob);
+      })));
+      const response = await fetch('/api/photos',{method:'POST',signal:controller.signal,
+        headers:{'Content-Type':'application/json',Authorization:'Bearer '+code},
+        body:JSON.stringify({date,photos})});
+      const rows = await response.json();
+      if (!response.ok) { feedback.textContent = rows.error || '上傳失敗'; return; }
+      daily.close();
+      window.dispatchEvent(new CustomEvent('dailysaved',{detail:{date,rows}}));
+    } catch {
+      feedback.textContent = '無法確認上傳結果，請先重新開啟月曆查看，避免重複上傳。';
+    } finally { clearTimeout(timer); controls(false); }
+  };
   function offline() { status.textContent = '無法開啟本機紀錄，請允許網站儲存資料。'; }
   try {
     const open = indexedDB.open('hydro-growth',1);

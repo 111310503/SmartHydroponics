@@ -130,10 +130,65 @@ async function history(db, params) {
     'Content-Disposition':'attachment; filename="'+kind+'.csv"'}});
 }
 
+// Store one day's submission atomically. The key records JPEG lengths so
+// readers can request a single frame without downloading the whole batch.
+const batchName = /^(\d{4}-\d{2}-\d{2})_([a-f0-9-]{36})_([1-9]\d{0,6}(?:-[1-9]\d{0,6}){0,3})$/;
+function photoRows(name) {
+  const match = batchName.exec(name);
+  if (!match) return [];
+  return match[3].split('-').map((_,i) => ({date:match[1],src:'/api/photos/'+name+'/'+i+'.jpg'}));
+}
+async function dailyPhotos(request,env,path) {
+  const prefix = 'calendar/';
+  const bucket = env.BUCKET;
+  if (request.method === 'POST' && path === '/api/photos') {
+    if (!await authorize(request,env.OPERATOR_CODE_HASH)) return error('回報代碼不正確',401);
+    if (!bucket) return error('照片儲存空間尚未啟用',503);
+    if (!request.headers.get('Content-Type')?.startsWith('application/json') ||
+        Number(request.headers.get('Content-Length')) > 6000000) return error('照片過大或格式不符',413);
+    const {date,photos} = await request.json().catch(()=>null) || {};
+    if (typeof date !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(date) || date < '1901-01-01' ||
+        date > '2100-12-31' || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0,10) !== date ||
+        !Array.isArray(photos) || photos.length < 1 || photos.length > 4) return error('請確認日期及照片數量');
+    const parts = [];
+    for (const encoded of photos) {
+      if (typeof encoded !== 'string' || encoded.length > 1400000) return error('單張照片過大');
+      let raw;
+      try { raw = atob(encoded); } catch { return error('無法解碼照片'); }
+      if (raw.length < 100 || !raw.startsWith('\xff\xd8\xff') || !raw.endsWith('\xff\xd9')) return error('照片格式錯誤');
+      parts.push(Uint8Array.from(raw,c=>c.charCodeAt(0)));
+    }
+    const name = date+'_'+crypto.randomUUID()+'_'+parts.map(p=>p.length).join('-');
+    await bucket.put(prefix+name,await new Blob(parts).arrayBuffer());
+    return Response.json(photoRows(name),{status:201});
+  }
+  if (!['GET','HEAD'].includes(request.method)) return error('不支援的操作',405);
+  if (!bucket) return error('照片儲存空間尚未啟用',503);
+  if (path === '/api/photos') {
+    const rows = [];
+    let cursor;
+    do {
+      const page = await bucket.list({prefix,cursor});
+      for (const item of page.objects) rows.push(...photoRows(item.key.slice(prefix.length)));
+      cursor = page.truncated ? page.cursor : undefined;
+    } while (cursor);
+    return Response.json(rows,{headers:{'Cache-Control':'no-store'}});
+  }
+  const file = /^\/api\/photos\/([^/]+)\/([0-3])\.jpg$/.exec(path);
+  const sizes = file && batchName.exec(file[1])?.[3].split('-').map(Number);
+  if (!sizes?.[file[2]]) return error('找不到照片',404);
+  const offset = sizes.slice(0,Number(file[2])).reduce((a,b)=>a+b,0);
+  const object = await bucket.get(prefix+file[1],{range:{offset,length:sizes[file[2]]}});
+  if (!object) return error('找不到照片',404);
+  return new Response(object.body,{headers:{'Content-Type':'image/jpeg','X-Content-Type-Options':'nosniff',
+    'Cache-Control':'public,max-age=86400','Content-Security-Policy':"default-src 'none'; sandbox"}});
+}
 export default {
   async fetch(request,env) {
     const url = new URL(request.url);
     const path = url.pathname;
+    if (path === '/api/photos' || path.startsWith('/api/photos/'))
+      return dailyPhotos(request,env,path).catch(()=>error('照片服務暫時無法使用',503));
     if (path === '/api/lamp' && ['GET','POST'].includes(request.method)) return lamp(request,env,false);
     if (path === '/api/lamp/report' && request.method === 'POST') return lamp(request,env,true);
     if (request.method === 'POST' && ['/api/water','/api/environment'].includes(path))

@@ -202,6 +202,20 @@ h2{font-size:18px}
 #dayPhotos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
 #dayPhotos button{padding:0;overflow:hidden;background:#16382f}
 #dayPhotos img{display:block;width:100%;aspect-ratio:3/4;object-fit:contain}
+#dayAlbum #photoCount{display:block;font-size:15px;margin:10px 0;color:#145c4a}
+#addDaily,#dailySave{width:100%;font-size:16px}
+#dailyDialog{max-height:92dvh;overflow:auto}
+#dailyDialog .pair{margin:14px 0 6px}
+#dailyDialog .pair button{background:#e1f3e9;color:#086953;padding:8px 3px}
+#dailyClose{background:#eff5f2;font:26px/1 sans-serif;color:#123830}
+#dailyPreview{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-top:10px}
+#dailyPreview button,#dayPhotos .localPhoto{position:relative;overflow:hidden;padding:0}
+#dailyPreview img{display:block;width:100%;aspect-ratio:3/4;object-fit:contain;background:#183c35}
+#dailyPreview button::after,#dayPhotos .localPhoto::after{position:absolute;background:#06352bea;color:white;font-size:12px;padding:2px 5px;bottom:0;left:0;content:"本機"}
+#dailyPreview button::after{content:"×";font-size:19px;top:0;right:0;bottom:auto;left:auto;border-radius:0 0 0 8px}
+#dailyPrivacy{font-size:14px;color:#45645b;margin:12px 0}
+#dailySave:disabled{opacity:.5}
+#dailyError{color:#a13b19;margin-bottom:8px}
 #photoViewer{width:min(590px,96%);height:94vh;height:calc(94dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));padding:12px;background:#102b25;color:white;overflow:hidden}
 #photoViewer[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:8px}
 .photoBar{display:flex;justify-content:space-between;align-items:center;gap:6px}
