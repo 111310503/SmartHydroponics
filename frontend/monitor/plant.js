@@ -197,7 +197,7 @@
   let dailyRequest;
   window.cropContextReport = async (day,batch,observation) => {
     dailyRequest?.abort();
-    const panel=get('cropContext'), crop=crops[batch];
+    const panel=get('cropContext'), crop=crops[batch===3?1:batch];
     panel.replaceChildren();
     panel.hidden=!crop;
     if (!crop) return;
@@ -211,6 +211,16 @@
     add('strong',crop.name+' · 當日栽培對照');
     const finding=add('p','正在讀取當日量測…');
     const actual=add('p','');
+    if (batch===3) {
+      add('p','育苗期以人工點數記錄發芽率。固定拍攝距離，方便比較子葉與真葉。水培塔的營養液紀錄不套用到育苗海綿。');
+      try {
+        const response=await fetch('/api/history?day='+day,{signal:control.signal,cache:'no-store'});
+        if(!response.ok) throw new Error();
+        const {air}=await response.json();
+        finding.textContent=air.n?'感測器環境氣溫 · 平均 '+air.mean.toFixed(1)+'°C，最高 '+air.peak.toFixed(1)+'°C。':'當天尚無氣溫紀錄。';
+      } catch {finding.textContent='無法讀取當日氣溫。';}
+      return;
+    }
     add('h4','生育期氣溫');
     add('p',crop.air);
     add('h4','水耕營養液');

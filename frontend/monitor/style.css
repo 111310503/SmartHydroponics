@@ -200,6 +200,16 @@ h2{font-size:18px}
 #lastPhoto{margin-left:auto}
 #dayAlbum{margin:8px 0;color:#10614e;font-size:14px}
 .batchNav{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 10px}
+#batchThree{grid-column:1/-1}
+#nursery{background:white;color:#174b3b;border:1px solid #c8e2cb;border-radius:14px;padding:14px;margin:10px 0 14px;text-align:left}
+#nursery strong{font-size:18px;color:#095942}
+#nursery p{margin:3px 0;font-size:14px;color:#285747}
+#nursery progress{accent-color:#087757;width:100%;height:10px}
+#nursery summary{cursor:pointer;color:#09634b;font-weight:700;padding:10px 0}
+#seedForm{display:grid;gap:10px}
+#seedForm label{font-size:14px;display:grid;gap:3px}
+#seedForm input,#seedForm select{width:100%;min-width:0;font-size:16px;background:#fff;color:#163b31;border:1px solid #accdbf;border-radius:9px;padding:10px}
+#monthDays .seedRecorded{box-shadow:inset 0 -3px #cb8e28}
 #calendar .batchNav button{padding:8px 2px;font-size:14px;min-height:44px;background:#edf6f0;color:#155841;border:1px solid #c5dfcf;border-radius:12px}
 #calendar .batchNav button[aria-pressed=true]{background:#10614e;color:white;border-color:#10614e}
 #dayPhotos.paired{grid-template-columns:repeat(2,minmax(0,1fr))}

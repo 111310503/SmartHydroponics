@@ -140,6 +140,7 @@
       <div class="batchNav" role="group" aria-label="種植批次">
         <button id="batchOne" type="button" aria-pressed="false">第一批 · 小白菜</button>
         <button id="batchTwo" type="button" aria-pressed="false">第二批 · 唐山萵苣</button>
+        <button id="batchThree" type="button" aria-pressed="false">第三批 · 小白菜育苗</button>
       </div>
       <div class="monthBar">
         <button id="prevMonth" aria-label="上個月">‹</button>
@@ -152,6 +153,24 @@
     </div>
     <section class="dateInfo" aria-live="polite">
       <p id="chosenDate"></p>
+      <section id="nursery" hidden>
+        <strong id="seedDay"></strong>
+        <p>12/27 播種 · 育苗海綿 · 目標 30 株</p>
+        <p id="seedSummary"></p>
+        <progress id="seedProgress" hidden aria-label="發芽率"></progress>
+        <details id="seedEdit">
+          <summary>填寫育苗紀錄</summary>
+          <form id="seedForm">
+            <label>實際播種總粒數<input id="sown" type="number" min="1" max="9999" required inputmode="numeric"></label>
+            <label>累計發芽粒數<input id="sprouts" type="number" min="0" inputmode="numeric" placeholder="尚未觀察請留空"></label>
+            <label>觀察階段<select id="seedStage"><option>播種</option><option>出芽</option><option>子葉</option><option>真葉</option><option>移植</option></select></label>
+            <label>回報代碼<input id="seedCode" type="password" autocomplete="off" required></label>
+            <small>紀錄公開顯示，重存會更新當天資料。</small>
+            <button id="seedSave" class="primary" type="submit">儲存育苗紀錄</button>
+          </form>
+        </details>
+        <p id="seedMessage" role="status"></p>
+      </section>
       <div id="dayAlbum">
         <button id="addDaily" class="primary" type="button" aria-haspopup="dialog">＋ 新增每日照片</button>
         <p id="dailyResult" role="status"></p>
@@ -179,7 +198,8 @@
   <input id="cameraFile" type="file" accept="image/*" capture="environment" hidden>
   <input id="libraryFiles" type="file" accept="image/*" multiple hidden>
   <small>一次可加 1～4 張，每張最多 15 MB。點縮圖上的 × 可移除。</small>
-  <small>第一批小白菜的歷史日期採用雙照分析。其他日期請拍齊左前、右前、左後、右後，同日滿 4 張不同的公開照片後自動分析。系統無法辨認方位。</small>
+  <small id="towerHint">第一批小白菜的歷史日期採用雙照分析。其他日期請拍齊左前、右前、左後、右後，同日滿 4 張不同的公開照片後自動分析。系統無法辨認方位。</small>
+  <small id="seedHint" hidden>第三批小白菜 · 建議每天從同一高度拍攝整盤海綿。發芽率依實際填寫的粒數計算。四角度 AI 分析需左前、右前、左後、右後各一張。</small>
   <div id="dailyPreview"></div>
   <label>回報代碼<input id="dailyCode" type="password" required autocomplete="off" placeholder="與水質回報使用相同代碼"></label>
   <p id="dailyPrivacy">上傳後所有訪客都能看到照片。請確認照片不含個人資料。如要私下記錄，請使用「AI 分析」的生長紀錄。</p>

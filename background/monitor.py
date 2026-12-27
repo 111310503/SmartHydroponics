@@ -36,6 +36,23 @@ def prepare_monitor():
     return json.loads(path.read_text())
 
 
+@monitor.route('/api/nursery', methods=['GET','POST'])
+def nursery():
+    with closing(get_connection()) as db, db:
+        if request.method == 'GET':
+            return jsonify(daily_photos.nursery(db)), 200, {'Cache-Control':'no-store'}
+        expected = 'Bearer ' + current_app.config['MONITOR_KEYS']['operator_code']
+        if not secrets.compare_digest(request.headers.get('Authorization','').encode(),expected.encode()):
+            return jsonify(error='回報代碼不正確'),401
+        body = request.get_json(silent=True)
+        if not isinstance(body,dict):
+            return jsonify(error='資料格式錯誤'),400
+        try:
+            return jsonify(daily_photos.nursery(db,body))
+        except ValueError as exc:
+            return jsonify(error=str(exc)),400
+
+
 @monitor.route('/api/photos', methods=['GET','POST'])
 def daily_album():
     with closing(get_connection()) as db, db:

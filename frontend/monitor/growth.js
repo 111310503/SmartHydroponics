@@ -182,7 +182,7 @@
       })));
       const response = await fetch('/api/photos',{method:'POST',signal:controller.signal,
         headers:{'Content-Type':'application/json',Authorization:'Bearer '+code},
-        body:JSON.stringify({date,photos})});
+        body:JSON.stringify({date,photos,batch:daily.dataset.batch==='3'?3:undefined})});
       const rows = await response.json();
       if (!response.ok) { feedback.textContent = rows.error || '上傳失敗'; return; }
       daily.close();

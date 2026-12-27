@@ -35,4 +35,27 @@ test('daily photos require an operator, keep same-day batches and serve individu
     assert.equal(res.headers.get('Content-Type'),'image/jpeg');
     assert.equal(Buffer.from(await res.arrayBuffer()).toString('base64'),pics[i%2]);
   }
+  const seed=await call('/api/photos',{method:'POST',
+    headers:{Authorization:'Bearer fixture','Content-Type':'application/json'},
+    body:JSON.stringify({date:'2026-12-27',batch:3,photos:[pics[0]]})});
+  const [image]=await seed.json();
+  assert.equal(image.batch,3);
+  assert.equal((await call(image.src)).status,200);
+  assert.equal((await (await call('/api/photos')).json()).filter(r=>r.batch===3).length,1);
+});
+
+test('seedling data needs operator code and distinguishes unknown from zero', async t=>{
+  t.mock.method(Date,'now',()=>Date.parse('2026-12-26T16:01:00Z'));
+  const env={
+    OPERATOR_CODE_HASH: Buffer.from(await crypto.subtle.digest('SHA-256',Buffer.from('fixture'))).toString('hex'),
+    DB:{prepare:()=>({bind:()=>({run:async()=>({})})})}
+  };
+  const submit=(sprouts,day='2026-12-27',code='fixture')=>worker.fetch(new Request('https://example.test/api/nursery',{
+    method:'POST',headers:{Authorization:'Bearer '+code},
+    body:JSON.stringify({day,sown:32,sprouts,stage:'播種'})
+  }),env);
+  assert.equal((await submit(0,undefined,'wrong')).status,401);
+  assert.equal((await submit(33)).status,400);
+  assert.equal((await submit(0,'2026-12-28')).status,400);
+  for(const n of [null,0,15])assert.equal((await (await submit(n)).json()).sprouts,n);
 });

@@ -1,5 +1,5 @@
 import base64
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 
 def readings(db, day):
@@ -16,11 +16,29 @@ def readings(db, day):
 
 
 def setup(db):
+    db.execute('CREATE TABLE IF NOT EXISTS nursery(day TEXT PRIMARY KEY,sown INTEGER NOT NULL,sprouts INTEGER,stage TEXT NOT NULL)')
     db.execute('CREATE TABLE IF NOT EXISTS daily_photos (id INTEGER PRIMARY KEY, day TEXT NOT NULL, jpeg BLOB NOT NULL)')
 
 
 def describe(day, key):
+    if day.startswith('seed-'):
+        return {'date':day[5:], 'batch':3, 'src':f'/api/photos/{key}.jpg'}
     return {'date': day, 'src': f'/api/photos/{key}.jpg'}
+
+
+def nursery(db, body=None):
+    if body is None:
+        return [dict(zip(('day','sown','sprouts','stage'),row)) for row in db.execute('SELECT day,sown,sprouts,stage FROM nursery ORDER BY day')]
+    day, sown, sprouts, stage = (body.get(k) for k in ('day','sown','sprouts','stage'))
+    today = datetime.now(timezone(timedelta(hours=8))).date().isoformat()
+    if (not isinstance(day,str) or not '2026-12-27' <= day <= today or date.fromisoformat(day).isoformat()!=day
+            or type(sown) is not int or not 1 <= sown <= 9999
+            or (sprouts is not None and (type(sprouts) is not int or not 0 <= sprouts <= sown))
+            or stage not in ('播種','出芽','子葉','真葉','移植')):
+        raise ValueError('請確認日期、播種粒數和累計發芽數')
+    db.execute('INSERT INTO nursery VALUES(?,?,?,?) ON CONFLICT(day) DO UPDATE SET sown=excluded.sown,sprouts=excluded.sprouts,stage=excluded.stage',
+               (day,sown,sprouts,stage))
+    return dict(day=day,sown=sown,sprouts=sprouts,stage=stage)
 
 
 def listing(db):
@@ -40,6 +58,10 @@ def save(db, body):
         raise ValueError('請確認日期')
     if not isinstance(photos, list) or not 1 <= len(photos) <= 4:
         raise ValueError('請選擇 1～4 張照片')
+    if body.get('batch') == 3:
+        if day < '2026-12-27':
+            raise ValueError('早於第三批播種日')
+        day = 'seed-'+day
     images = []
     for item in photos:
         if not isinstance(item, str) or len(item) > 1400000:

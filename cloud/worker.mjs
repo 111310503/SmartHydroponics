@@ -145,11 +145,12 @@ async function history(db, params) {
 
 // Store one day's submission atomically. The key records JPEG lengths so
 // readers can request a single frame without downloading the whole batch.
-const batchName = /^(\d{4}-\d{2}-\d{2})_([a-f0-9-]{36})_([1-9]\d{0,6}(?:-[1-9]\d{0,6}){0,3})$/;
+const batchName = /^(?:seed-)?(\d{4}-\d{2}-\d{2})_([a-f0-9-]{36})_([1-9]\d{0,6}(?:-[1-9]\d{0,6}){0,3})$/;
 function photoRows(name) {
   const match = batchName.exec(name);
   if (!match) return [];
-  return match[3].split('-').map((_,i) => ({date:match[1],src:'/api/photos/'+name+'/'+i+'.jpg'}));
+  return match[3].split('-').map((_,i) => ({date:match[1],src:'/api/photos/'+name+'/'+i+'.jpg',
+    ...(name.startsWith('seed-')?{batch:3}:{})}));
 }
 async function dailyPhotos(request,env,path) {
   const prefix = 'calendar/';
@@ -159,7 +160,8 @@ async function dailyPhotos(request,env,path) {
     if (!bucket) return error('照片儲存空間尚未啟用',503);
     if (!request.headers.get('Content-Type')?.startsWith('application/json') ||
         Number(request.headers.get('Content-Length')) > 6000000) return error('照片過大或格式不符',413);
-    const {date,photos} = await request.json().catch(()=>null) || {};
+    const {date,photos,batch} = await request.json().catch(()=>null) || {};
+    if (batch===3 && date<'2026-12-27') return error('早於第三批播種日');
     if (typeof date !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(date) || date < '1901-01-01' ||
         date > '2100-12-31' || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0,10) !== date ||
         !Array.isArray(photos) || photos.length < 1 || photos.length > 4) return error('請確認日期及照片數量');
@@ -171,7 +173,7 @@ async function dailyPhotos(request,env,path) {
       if (raw.length < 100 || !raw.startsWith('\xff\xd8\xff') || !raw.endsWith('\xff\xd9')) return error('照片格式錯誤');
       parts.push(Uint8Array.from(raw,c=>c.charCodeAt(0)));
     }
-    const name = date+'_'+crypto.randomUUID()+'_'+parts.map(p=>p.length).join('-');
+    const name = (batch===3?'seed-':'')+date+'_'+crypto.randomUUID()+'_'+parts.map(p=>p.length).join('-');
     await bucket.put(prefix+name,await new Blob(parts).arrayBuffer());
     return Response.json(photoRows(name),{status:201});
   }
@@ -196,10 +198,29 @@ async function dailyPhotos(request,env,path) {
   return new Response(object.body,{headers:{'Content-Type':'image/jpeg','X-Content-Type-Options':'nosniff',
     'Cache-Control':'public,max-age=86400','Content-Security-Policy':"default-src 'none'; sandbox"}});
 }
+async function nursery(request,env) {
+  if (request.method==='GET') {
+    const rows=await env.DB.prepare('SELECT day,sown,sprouts,stage FROM nursery ORDER BY day').all();
+    return Response.json(rows.results,{headers:{'Cache-Control':'no-store'}});
+  }
+  if (request.method!=='POST') return error('不支援的操作',405);
+  if (!await authorize(request,env.OPERATOR_CODE_HASH)) return error('回報代碼不正確',401);
+  const {day,sown,sprouts,stage}=await request.json().catch(()=>null)||{};
+  const today=new Date(Date.now()+28800000).toISOString().slice(0,10);
+  if (typeof day!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(day)||day<'2026-12-27'||day>today||
+      !Number.isFinite(Date.parse(day))||new Date(day).toISOString().slice(0,10)!==day||
+      !Number.isInteger(sown)||sown<1||sown>9999||
+      (sprouts!==null&&(!Number.isInteger(sprouts)||sprouts<0||sprouts>sown))||
+      !['播種','出芽','子葉','真葉','移植'].includes(stage)) return error('請確認日期、播種粒數和累計發芽數');
+  await env.DB.prepare('INSERT INTO nursery(day,sown,sprouts,stage) VALUES(?,?,?,?) ON CONFLICT(day) DO UPDATE SET sown=excluded.sown,sprouts=excluded.sprouts,stage=excluded.stage')
+    .bind(day,sown,sprouts,stage).run();
+  return Response.json({day,sown,sprouts,stage});
+}
 export default {
   async fetch(request,env) {
     const url = new URL(request.url);
     const path = url.pathname;
+    if (path === '/api/nursery') return nursery(request,env);
     if (path === '/api/photos' || path.startsWith('/api/photos/'))
       return dailyPhotos(request,env,path).catch(()=>error('照片服務暫時無法使用',503));
     if (path === '/api/lamp' && ['GET','POST'].includes(request.method)) return lamp(request,env,false);
