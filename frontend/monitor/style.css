@@ -35,6 +35,37 @@
 #planList button,#openCompare,#compareBox button{border-radius:10px;min-height:44px;font-size:14px;padding:8px;color:white;background:#26474c}
 #planList button{text-align:left;padding-left:16px}
 #openCompare{background:#c8f0d8;color:#124c3d;width:100%}
+#openTrend,#compareBox #compareTrend,#trendCsv{width:100%;margin:8px 0;background:#e2eee9;color:#085b4e;font-size:14px;border-radius:11px;min-height:44px}
+#openTrend{margin-bottom:0;background:#293f50;color:#ecfaff}
+#trendDialog{width:min(740px,96vw);max-height:94dvh;padding:0 18px 20px;overflow:auto;overscroll-behavior:contain;color:#163e36;font-size:14px}
+#trendDialog .photoBar{position:sticky;top:0;background:white;z-index:2;padding:10px 0;margin:0 0 6px}
+#trendDialog h2{font-size:19px;margin:0;color:#133e37}
+#trendClose{font-size:26px;width:44px;height:44px;padding:0;background:#eff6f2;color:#0b5748}
+.trendFilters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#trendDialog label{display:grid;gap:4px;min-width:0;margin:0;font-size:14px}
+#trendDialog input,#trendDialog select{box-sizing:border-box;width:100%;min-width:0;height:44px;padding:5px;border-radius:10px;border:1px solid #c4d8cf;background:white;color:#163e36;font-size:16px}
+.trendKey,.trendFooter,#trendTabs{display:flex;align-items:center;gap:10px}
+.trendKey{margin:18px 0 10px;flex-wrap:wrap}
+.trendKey b:before{content:'';display:inline-block;width:11px;height:11px;background:#08786b;border-radius:50%;margin-right:5px}
+.trendKey b+b:before{background:#8b4ab9;border-radius:2px}
+#trendRange{margin-left:auto;color:#44645d}
+#trendTabs{gap:3px;padding:4px;background:#edf4f0;border-radius:12px}
+#trendTabs button{flex:1;min-height:40px;color:#23584e;font-size:14px;padding:4px 1px;background:transparent}
+#trendTabs button[aria-pressed=true]{color:white;background:#106452;border-radius:9px}
+#trendDialog .plot{position:relative;cursor:crosshair;background:#f8fbfa;margin:8px 0;border-radius:12px;overflow:hidden}
+.plot svg{display:block;width:100%}
+.plot span{position:absolute;inset:10% 5% 20% 12%;display:grid;place-items:center;text-align:center;color:#41645e}
+#trendDialog h3{font-size:16px;margin:14px 0 6px;color:#193f39}
+#trendDialog small{font-weight:400;font-size:14px}
+#trendFocus{padding:12px;border-radius:12px;white-space:pre-line;background:#e8f5ef;font-variant-numeric:tabular-nums;line-height:1.7}
+#trendDialog p,#trendDialog summary{font-size:14px;line-height:1.55;margin:8px 0;color:#34534b}
+#trendDialog summary{cursor:pointer;font-weight:bold}
+#trendCsv{width:auto;margin-left:auto;padding:6px 14px}
+.trendScroll{overflow-x:auto}
+#trendDialog td,#trendDialog th{padding:9px 7px;font-size:14px;text-align:right}
+#trendRows tr{cursor:pointer}
+#trendRows tr.active{background:#e5f4ef}
+@media(max-width:620px){.trendFilters{grid-template-columns:1fr 1fr}#trendDialog{padding-inline:12px}}
 #planDialog{max-height:90dvh;overflow:auto}
 #planDialog select,#planDialog input{display:block;width:100%;min-width:0;border:1px solid #afc9be;padding:10px;border-radius:10px;font-size:16px;background:white;color:#123d30}
 #planDialog label{min-width:0}

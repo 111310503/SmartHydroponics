@@ -90,6 +90,159 @@
       }catch{if(version===comparisonVersion)line('前次照片無法可靠辨識，僅顯示當日比較。');}
     }catch(e){if(version===comparisonVersion)panel.textContent=e.message;}
   }
+  const trend=byId('trendDialog'), endInput=byId('trendEnd');
+  const fields={cover:'植株覆蓋率',green:'葉片綠色比',yellow:'葉片偏黃比'};
+  const colors=['#08786b','#8b4ab9'];
+  const percent=n=>n==null?'—':(n*100).toFixed(1)+'%';
+  const hours=n=>n==null?'—':n===0?'0':n<36?'<0.01':(n/3600).toFixed(2);
+  const dayOffset=(end,n)=>new Date(Date.parse(end)+86400000*n).toISOString().slice(0,10);
+  let trendData=[],field='cover',focus=0,run=0,dimensions={},info='';
+  function plot(id,light){
+    const box=byId(id), w=Math.max(260,box.clientWidth||330),h=light?148:184;
+    const bottom=h-27, count=trendData.length, step=(w-51)/count;
+    const x=i=>39+(i+.5)*step, y=v=>bottom-(bottom-14)*v/(light?24:100);
+    dimensions[id]={step,w};
+    const ticks=light?[0,6,12,18,24]:[0,25,50,75,100];
+    let svg='<svg role="img" aria-label="'+(light?'每日補光小時':fields[field])+'" viewBox="0 0 '+w+' '+h+'" font-size="12" fill="#48655e">';
+    for(const t of ticks)svg+='<path stroke="#d9e7e2" d="M39 '+y(t)+'H'+(w-10)+'"/><text x="34" y="'+(y(t)+4)+'" text-anchor="end">'+t+(light?'':'%')+'</text>';
+    svg+='<rect x="'+(x(focus)-step/2)+'" y="8" width="'+step+'" height="'+(bottom-8)+'" fill="#185c4e" opacity=".07"/>';
+    const labels=Math.min(count,Math.max(3,Math.floor((w-55)/61)));
+    for(let j=0;j<labels;j++){
+      const k=Math.round(j*(count-1)/(labels-1));
+      svg+='<text x="'+Math.min(w-21,x(k))+'" y="'+(h-7)+'" text-anchor="middle">'+trendData[k].day.slice(5).replace('-','/')+'</text>';
+    }
+    let any=false;
+    colors.forEach((color,g)=>{
+      let last=null;
+      trendData.forEach((row,i)=>{
+        const val=light?row.light?.[g?'b':'a']:row.ai[g]?.[field];
+        if(val==null){last=null;return;}
+        any=true;
+        const px=x(i),py=y(light?val/3600:val*100);
+        if(light){
+          const width=Math.min(17,step*.36);
+          svg+='<rect rx="1" fill="'+color+'" x="'+(px+(g ? .5 : -width-.5))+'" y="'+Math.min(bottom-1,py)+'" width="'+width+'" height="'+Math.max(1,bottom-py)+'"/>';
+        }else{
+          if(last)svg+='<path stroke="'+color+'" stroke-width="2.5" fill="none" '+(g?'stroke-dasharray="5 3"':'')+' d="M'+last+' L'+px+' '+py+'"/>';
+          last=px+' '+py;
+          svg+=g?'<rect x="'+(px-3)+'" y="'+(py-3)+'" width="6" height="6" fill="'+color+'"/>':
+            '<circle cx="'+px+'" cy="'+py+'" r="4" fill="'+color+'"/>';
+        }
+      });
+    });
+    box.innerHTML=svg+'</svg>'+(!any?'<span>'+(light?'這段期間尚無連續燈控回報':'尚無可用的分組分析')+'</span>':'');
+  }
+  function paintTrend(){
+    if(!trendData.length)return;
+    plot('growthPlot',false);plot('lightPlot',true);
+    const row=trendData[focus],l=row.light;
+    byId('trendFocus').textContent=row.day+' · '+fields[field]+' / 補光小時\n'+
+      ['A','B'].map((g,i)=>g+' 組　'+percent(row.ai[i]?.[field])+'　/　'+hours(l?.[i?'b':'a'])+' 小時').join('\n')+
+      '\n'+(l?'可核對 '+hours(l.tracked)+' 小時'+(l.tracked<86400?'（非全天）':''):'沒有燈控回報')+(row.note?'\n'+row.note:'');
+    const table=byId('trendRows');
+    table.replaceChildren();
+    for(let i=trendData.length-1;i>=0;i--){
+      const r=trendData[i],tr=table.insertRow();
+      if(i===focus)tr.className='active';
+      for(const v of [r.day.slice(5),...r.ai.map(a=>percent(a?.[field])),hours(r.light?.a),hours(r.light?.b),hours(r.light?.tracked)])tr.insertCell().textContent=v;
+      tr.onclick=()=>{focus=i;paintTrend();byId('trendFocus').scrollIntoView({block:'center'});};
+    }
+  }
+  function selectDate(i){
+    focus=Math.max(0,Math.min(trendData.length-1,i));paintTrend();
+  }
+  for(const id of ['growthPlot','lightPlot']){
+    byId(id).onclick=e=>{
+      if(!dimensions[id])return;
+      const rect=byId(id).getBoundingClientRect(),{step,w}=dimensions[id];
+      selectDate(Math.floor(((e.clientX-rect.left)*w/rect.width-39)/step));
+    };
+  }
+  for(const button of byId('trendTabs').querySelectorAll('button'))button.onclick=()=>{
+    field=button.dataset.field;
+    for(const b of byId('trendTabs').querySelectorAll('button'))b.setAttribute('aria-pressed',b===button);
+    paintTrend();
+  };
+  const planLabel=p=>{
+    if(!p?.enabled)return '手動';
+    const minute=s=>Number(s.slice(0,2))*60+Number(s.slice(3));
+    return ((minute(p.stop)-minute(p.start)+1440)%1440/60).toFixed(2)+' 小時';
+  };
+  async function drawTrend(){
+    if(!endInput.reportValidity())return;
+    const token=++run, end=endInput.value, batch=+byId('trendBatch').value,views=+byId('trendViews').value;
+    const count=+byId('trendSpan').value;
+    trendData=Array.from({length:count},(_,i)=>({day:dayOffset(end,i-count+1),ai:[null,null]}));
+    focus=count-1;
+    byId('trendRange').textContent=trendData[0].day.slice(5)+' 至 '+end.slice(5);
+    byId('trendInfo').textContent='讀取照片與燈控紀錄…';
+    byId('trendCsv').disabled=true;
+    byId('planNote').textContent='';
+    paintTrend();
+    const [photosResult,lights]=await Promise.allSettled([getData('/api/photos'),getData('/api/light-hours')]);
+    if(token!==run)return;
+    if(photosResult.status==='fulfilled')addUploads(photosResult.value);
+    const lightMap=new Map((lights.value?.days||[]).map(r=>[r.day,r]));
+    info=(photosResult.status==='rejected'?'相簿更新失敗。':'')+(lights.status==='rejected'?'燈控紀錄讀取失敗。':'');
+    if(lights.value)byId('planNote').textContent='目前每日排程 · '+['A','B'].map(g=>g+' '+planLabel(lights.value.plans.find(p=>p.tower===g))).join('、')+'。圖中只採計控制板回報。';
+    const jobs=[];
+    for(const row of trendData){
+      row.light=lightMap.get(row.day);
+      const sets=['A','B'].map(g=>paired.get([batch,row.day,views,g].join('/'))?.urls||[]);
+      if(sets.some(s=>s.length))jobs.push({row,sets});
+    }
+    paintTrend();
+    let pairedDays=0;
+    for(const [index,{row,sets}] of jobs.reverse().entries()){
+      byId('trendInfo').textContent='分析分組照片 '+(index+1)+' / '+jobs.length;
+      const both=sets.every(s=>s.length===views);
+      try{
+        if(both)row.ai=await window.measurePair(sets,views);
+        else {
+          const i=sets[0].length?0:1;
+          try{row.ai[i]=(await window.measurePair([sets[i]],views))[0];}
+          catch(e){throw new Error(i?e.message.replace(/^A 組/,'B 組'):e.message);}
+          row.note='缺少 '+(i?'A':'B')+' 組照片';
+        }
+      }catch(err){row.note=err.message;}
+      if(token!==run)return;
+      if(row.ai.every(Boolean))pairedDays++;
+      if(index===0)focus=trendData.indexOf(row);
+      if(index%4===0)paintTrend();
+    }
+    byId('trendInfo').textContent=info+'共 '+pairedDays+' 天兩組可比較。'+(!jobs.length?'請在農民曆分別上傳 A、B 組照片。':'')+'「—」表示無可用資料。';
+    byId('trendCsv').disabled=false;
+    paintTrend();
+  }
+  function openTrend(batch,day){
+    endInput.max=taipei.format(new Date());
+    endInput.value=day>endInput.max?endInput.max:day;
+    byId('trendBatch').value=String(batch||3);
+    byId('trendViews').value=String([2,1,4].find(n=>['A','B'].some(g=>paired.has([batch,day,n,g].join('/'))))||2);
+    trend.showModal();trend.scrollTop=0;drawTrend();
+  }
+  byId('openTrend').onclick=()=>openTrend(3,taipei.format(new Date()));
+  byId('compareTrend').onclick=()=>openTrend(batchOf(selected.toYmd()),selected.toYmd());
+  byId('trendBatch').onchange=()=>{
+    const batch=+byId('trendBatch').value;
+    const latest=[...paired.keys()].map(k=>k.split('/')).filter(p=>+p[0]===batch).sort((a,b)=>b[1].localeCompare(a[1]))[0];
+    endInput.value=latest?.[1]||[null,'2026-11-23','2026-12-26',taipei.format(new Date())][batch];
+    byId('trendViews').value=latest?.[2]||'2';
+    drawTrend();
+  };
+  for(const id of ['trendEnd','trendSpan','trendViews'])byId(id).onchange=drawTrend;
+  byId('trendClose').onclick=()=>trend.close();
+  trend.onclose=()=>{run++;};
+  window.addEventListener('resize',()=>{if(trend.open)paintTrend();});
+  byId('trendCsv').onclick=()=>{
+    const csv=['日期,批次,每組張數,A覆蓋率%,A綠色比%,A偏黃比%,B覆蓋率%,B綠色比%,B偏黃比%,A補光小時,B補光小時,可核對小時,A補光秒,B補光秒,可核對秒'];
+    for(const r of trendData)csv.push([r.day,byId('trendBatch').value,byId('trendViews').value,
+      ...r.ai.flatMap(a=>Object.keys(fields).map(f=>a?(a[f]*100).toFixed(2):'')),
+      ...['a','b','tracked'].map(k=>r.light?(r.light[k]/3600).toFixed(4):''),r.light?.a,r.light?.b,r.light?.tracked].join(','));
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob(['\ufeff'+csv.join('\r\n')],{type:'text/csv;charset=utf-8'}));
+    a.download='AB-'+endInput.value+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  };
   const seedPhotos = new Map(), seedRows = new Map();
   const sowDay = '2026-12-27';
   let nurseryMode = true, seedReady = false, editingDay, revision = 0;

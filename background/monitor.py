@@ -31,7 +31,7 @@ def prepare_monitor():
                            device_token=secrets.token_urlsafe(24)), file, indent=2)
     with closing(get_connection()) as db:
         daily_photos.setup(db)
-        for name in ('0000_monitor.sql', '0001_lamp.sql','0003_strips.sql','0004_light_plan.sql'):
+        for name in ('0000_monitor.sql', '0001_lamp.sql','0003_strips.sql','0004_light_plan.sql','0005_light_hours.sql'):
             db.executescript((ROOT / 'cloud/drizzle' / name).read_text(encoding='utf8'))
     return json.loads(path.read_text())
 
@@ -81,8 +81,11 @@ def daily_picture(key):
 @monitor.get('/api/lamp')
 @monitor.get('/api/strips')
 @monitor.get('/api/light-plan')
+@monitor.get('/api/light-hours')
 def lamp_status():
     with closing(get_connection()) as db:
+        if request.path=='/api/light-hours':
+            return jsonify(lamp.light_hours(db)),200,{'Cache-Control':'no-store'}
         if request.path=='/api/light-plan':
             return jsonify(lamp.light_plan(db)),200,{'Cache-Control':'no-store'}
         if request.path=='/api/strips':

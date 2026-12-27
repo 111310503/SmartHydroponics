@@ -76,6 +76,27 @@ async function lightPlan(request,env){
   }
   return Response.json({plans:await plansFor(env.DB)},{headers:{'Cache-Control':'no-store'}});
 }
+// Attribute the interval between consecutive heartbeats to the previous output.
+// SQLite splits a straddling interval at Taipei midnight before summing.
+const accrueHours=`WITH pulse AS (
+  SELECT seen,reported,? AS t FROM strips WHERE id=1
+), portions AS (
+  SELECT seen AS stamp,reported,min(t,((seen+28800)/86400+1)*86400-28800)-seen AS secs
+    FROM pulse WHERE t-seen BETWEEN 1 AND 15
+  UNION ALL
+  SELECT t,reported,t-(((seen+28800)/86400+1)*86400-28800)
+    FROM pulse WHERE t-seen BETWEEN 1 AND 15
+)
+INSERT INTO light_hours(day,tracked,a,b)
+SELECT date(stamp,'unixepoch','+8 hours'),secs,
+       CASE WHEN reported&15 THEN secs ELSE 0 END,
+       CASE WHEN reported&240 THEN secs ELSE 0 END
+FROM portions WHERE secs>0
+ON CONFLICT(day) DO UPDATE SET tracked=tracked+excluded.tracked,a=a+excluded.a,b=b+excluded.b`;
+async function lightHours(db){
+  const {results}=await db.prepare('SELECT day,tracked,a,b FROM light_hours ORDER BY day DESC LIMIT 3660').all();
+  return Response.json({days:results,plans:await plansFor(db)},{headers:{'Cache-Control':'no-store'}});
+}
 async function strips(request,env,device) {
   const now=Math.floor(Date.now()/1000), db=env.DB;
   const valid=n=>Number.isInteger(n)&&n>=0&&n<=255;
@@ -84,10 +105,12 @@ async function strips(request,env,device) {
     const body=await request.json().catch(()=>null);
     if(!valid(body?.mask))return error('燈條狀態無效');
     if(device){
-      const row=await db.prepare(`INSERT INTO strips(id,reported,seen) VALUES(1,?,?)
+      const report=db.prepare(`INSERT INTO strips(id,reported,seen) VALUES(1,?,?)
         ON CONFLICT(id) DO UPDATE SET reported=excluded.reported,seen=excluded.seen,
         expires=CASE WHEN target=excluded.reported THEN NULL ELSE expires END
-        RETURNING target,expires`).bind(body.mask,now).first();
+        RETURNING target,expires`).bind(body.mask,now);
+      const [,saved]=await db.batch([db.prepare(accrueHours).bind(now),report]);
+      const row=saved.results[0];
       const desired=scheduledMask(row.expires>now?row.target:body.mask,await plansFor(db),now);
       return Response.json({command:desired===body.mask?-1:desired});
     }
@@ -282,6 +305,7 @@ export default {
   async fetch(request,env) {
     const url = new URL(request.url);
     const path = url.pathname;
+    if(path==='/api/light-hours'&&request.method==='GET')return lightHours(env.DB);
     if (path==='/api/light-plan'&&['GET','POST'].includes(request.method))return lightPlan(request,env);
     if (path==='/api/strips'&&['GET','POST'].includes(request.method))return strips(request,env,false);
     if (path==='/api/strips/report'&&request.method==='POST')return strips(request,env,true);

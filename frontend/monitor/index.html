@@ -67,6 +67,7 @@
   <div class="planHead">每日補光排程 <small>臺灣時間</small></div>
   <div id="planList"><button id="planA">A 組 · 讀取中</button><button id="planB">B 組 · 讀取中</button></div>
   <button id="openCompare">比較 A、B 組生長狀況</button>
+  <button id="openTrend">生長曲線與補光時數</button>
 </section>
 <div class="heading"><h2>環境感測</h2><span id="envTime">等待感測器回報</span></div>
 <div class="grid" id="environment"></div>
@@ -125,6 +126,29 @@
 <div class="panel scroll"><table><thead></thead><tbody></tbody></table></div>
 </section>
 </main>
+<dialog id="trendDialog" aria-labelledby="trendTitle">
+  <div class="photoBar"><h2 id="trendTitle">生長曲線與補光時數</h2><button type="button" id="trendClose" aria-label="關閉生長曲線">×</button></div>
+  <div class="trendFilters">
+    <label>種植批次<select id="trendBatch"><option value="3">第三批 小白菜</option><option value="2">第二批 唐山萵苣</option><option value="1">第一批 小白菜</option></select></label>
+    <label>截至日期<input id="trendEnd" type="date" required></label>
+    <label>顯示期間<select id="trendSpan"><option value="7">7 天</option><option value="14" selected>14 天</option><option value="30">30 天</option></select></label>
+    <label>每組照片<select id="trendViews"><option value="2">兩張</option><option value="1">舊版一張</option><option value="4">舊版四張</option></select></label>
+  </div>
+  <div class="trendKey"><b>A 組</b><b>B 組</b><span id="trendRange"></span></div>
+  <div id="trendTabs" role="group" aria-label="選擇影像指標"><button data-field="cover" aria-pressed="true">植株覆蓋率</button><button data-field="green" aria-pressed="false">綠色比</button><button data-field="yellow" aria-pressed="false">偏黃比</button></div>
+  <div id="growthPlot" class="plot"></div>
+  <h3>每日補光 <small>控制板輸出 · 小時</small></h3>
+  <div id="lightPlot" class="plot"></div>
+  <div id="trendFocus" aria-live="polite"></div>
+  <p id="trendInfo" role="status"></p>
+  <p id="planNote"></p>
+  <details><summary>時數與曲線怎麼看</summary>
+    <p>日期採臺灣時間。點圖表查詢當天數據。AI 依各組同日最新一套照片估算，缺資料的日期留白。覆蓋率會受拍攝距離與光線影響。</p>
+    <p>每組任一燈條開啟即累計，四條同時亮 1 小時也只算 1 小時。僅計相隔 15 秒以內的連續回報。回報不完整時，時數可能偏低。此為塔架輸出時間，無法確認實際亮度、育苗盤受光量或補光因果。</p>
+  </details>
+  <div class="trendFooter"><h3>每日明細</h3><button id="trendCsv">下載 CSV</button></div>
+  <div class="trendScroll"><table><thead><tr><th>日期</th><th>A 組</th><th>B 組</th><th>A 燈時</th><th>B 燈時</th><th>回報時數</th></tr></thead><tbody id="trendRows"></tbody></table></div>
+</dialog>
 <dialog id="planDialog" aria-labelledby="planTitle">
   <form id="planForm">
     <h2 id="planTitle">補光排程</h2>
@@ -189,6 +213,7 @@
       <div id="dayAlbum">
         <section id="compareBox">
           <h3>A、B 組生長比較</h3>
+          <button id="compareTrend">查看生長曲線與補光時數</button>
           <small id="pairGuide"></small>
           <div class="pair"><button id="uploadA">＋ A 組</button><button id="uploadB">＋ B 組</button></div>
           <div id="pairThumbs"></div>

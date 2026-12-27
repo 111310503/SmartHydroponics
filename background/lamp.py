@@ -25,6 +25,28 @@ def scheduled(mask, plans, now):
     return mask
 
 
+ACCRUE_HOURS = """WITH pulse AS (
+  SELECT seen,reported,? AS t FROM strips WHERE id=1
+), portions AS (
+  SELECT seen AS stamp,reported,min(t,((seen+28800)/86400+1)*86400-28800)-seen AS secs
+    FROM pulse WHERE t-seen BETWEEN 1 AND 15
+  UNION ALL
+  SELECT t,reported,t-(((seen+28800)/86400+1)*86400-28800)
+    FROM pulse WHERE t-seen BETWEEN 1 AND 15
+)
+INSERT INTO light_hours(day,tracked,a,b)
+SELECT date(stamp,'unixepoch','+8 hours'),secs,
+       CASE WHEN reported&15 THEN secs ELSE 0 END,
+       CASE WHEN reported&240 THEN secs ELSE 0 END
+FROM portions WHERE secs>0
+ON CONFLICT(day) DO UPDATE SET tracked=tracked+excluded.tracked,a=a+excluded.a,b=b+excluded.b"""
+
+
+def light_hours(db):
+    rows=db.execute('SELECT day,tracked,a,b FROM light_hours ORDER BY day DESC LIMIT 3660')
+    return dict(days=[dict(zip(('day','tracked','a','b'),r)) for r in rows],**light_plan(db))
+
+
 def strips(db, data=None, device=False):
     now = int(time.time())
     if data is None:
@@ -38,6 +60,7 @@ def strips(db, data=None, device=False):
     if type(mask) is not int or not 0 <= mask <= 255:
         raise ValueError('燈條狀態無效')
     if device:
+        db.execute(ACCRUE_HOURS,(now,))
         db.execute("""INSERT INTO strips(id,reported,seen) VALUES(1,?,?)
           ON CONFLICT(id) DO UPDATE SET reported=excluded.reported,seen=excluded.seen,
           expires=CASE WHEN target=excluded.reported THEN NULL ELSE expires END""",(mask,now))
