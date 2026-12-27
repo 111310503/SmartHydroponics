@@ -437,3 +437,16 @@ h2{font-size:18px}
 #trendPhotos img{width:100%;aspect-ratio:3/4;display:block;border-radius:9px;object-fit:contain;background:#edf3ef}
 #singlePlant{margin-top:18px}
 #singlePlant summary{cursor:pointer}
+
+#memoDialog{width:min(440px,94vw);max-height:90dvh;overflow:auto;padding:0 18px 20px;color:#153e37;box-sizing:border-box}
+#memoDialog .photoBar{position:sticky;top:0;background:white;display:flex;align-items:center;justify-content:space-between;margin:0;padding:10px 0}
+#memoTitle{font-size:21px;margin:0}
+#memoDialog button{min-height:44px;min-width:44px}
+.memoActions{display:flex;gap:10px;align-items:center}
+#memoDate,#memoText{padding:12px;border:1px solid #bcd5cd;border-radius:12px;background:#f6fbf8;color:inherit;font:inherit;font-size:16px;box-sizing:border-box;min-width:0}
+#memoDate,#memoSave{flex:1}
+#memoText{display:block;width:100%;margin:12px 0;line-height:1.6;resize:vertical}
+#memoSave{background:#075851;color:white}
+#memoDelete{color:#a3322c;background:#fff2ef}
+#memoStatus{min-height:24px;margin:6px 0;color:#075851;font-size:14px}
+#memoList button{display:block;width:100%;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:6px;background:#eaf5ef;color:#184c42}

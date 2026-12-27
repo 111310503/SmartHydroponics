@@ -243,7 +243,69 @@ for (const tab of ['Home','AI','History']) {
   };
 }
 el('phoneWater').onclick = () => el('add').click();
-el('phoneToday').onclick = el('phoneCalendar').onclick = () => el('calendarOpen').click();
+el('phoneToday').onclick = () => el('calendarOpen').click();
+// Daily memos stay in this browser.
+(() => {
+  const dialog=el('memoDialog'), date=el('memoDate'), note=el('memoText');
+  const status=el('memoStatus'), list=el('memoList'), prefix='hydro.memo.v1.';
+  let day='', saved='';
+  const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei'}).format(new Date());
+  const discard=()=>note.value===saved || confirm('備忘錄尚未儲存，確定放棄變更？');
+  function renderList(){
+    list.replaceChildren();
+    const keys=Object.keys(localStorage).filter(k=>k.startsWith(prefix)&&/^\d{4}-\d\d-\d\d$/.test(k.slice(prefix.length))).sort().reverse();
+    if(!keys.length)list.textContent='尚無備忘錄';
+    for(const key of keys){
+      const button=document.createElement('button'), d=key.slice(prefix.length);
+      button.textContent=d+'　'+localStorage.getItem(key).slice(0,48);
+      button.onclick=()=>selectDay(d);
+      list.append(button);
+    }
+  }
+  function selectDay(next){
+    if(!next || (next===day&&dialog.open) || (dialog.open&&!discard())){date.value=day;return;}
+    date.value=day=next;
+    try{
+      note.value=saved=localStorage.getItem(prefix+day)||'';
+      note.disabled=false;
+      renderList();
+      status.textContent=saved?'已載入本機備忘錄':'';
+    }catch{
+      note.value=saved='';
+      note.disabled=true;
+      status.textContent='無法讀取本機資料，請確認瀏覽器允許網站儲存。';
+    }
+    update();
+    dialog.scrollTop=0;
+  }
+  function update(){
+    el('memoSave').disabled=note.disabled||!note.value.trim()||note.value===saved;
+    el('memoDelete').hidden=!saved;
+  }
+  function write(remove){
+    if(remove&&!confirm('確定刪除 '+day+' 的備忘錄？'))return;
+    try{
+      if(localStorage.getItem(prefix+day)!==(saved||null)){
+        status.textContent='其他分頁已修改這天的備忘錄，請先複製文字再重新開啟。';return;
+      }
+      if(remove)localStorage.removeItem(prefix+day);
+      else localStorage.setItem(prefix+day,note.value);
+      saved=remove?'':note.value;
+      note.value=saved;
+      update();
+      renderList();
+      status.textContent=remove?'已刪除':'已儲存在此裝置';
+    }catch{status.textContent='儲存失敗，請先複製文字並檢查裝置空間。';}
+  }
+  el('phoneMemo').onclick=()=>{selectDay(today());dialog.showModal();};
+  date.onchange=()=>selectDay(date.value);
+  el('memoToday').onclick=()=>selectDay(today());
+  note.oninput=()=>{update();status.textContent=note.value===saved?'':'尚未儲存';};
+  el('memoSave').onclick=()=>write(false);
+  el('memoDelete').onclick=()=>write(true);
+  el('memoClose').onclick=()=>{if(discard())dialog.close();};
+  dialog.oncancel=e=>{if(!discard())e.preventDefault();};
+})();
 refresh();
 setInterval(refresh,15000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });

@@ -30,7 +30,7 @@
 </nav></header>
 <nav id="phoneBar" aria-label="手機功能">
   <button id="phoneHome" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10L12 3L21 10V21H15V14H9V21H3Z"/></svg>監控</button>
-  <button id="phoneCalendar" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6H21V21H3ZM3 11H21M8 3V8M16 3V8M8 15H9M14 15H15"/></svg>農民曆</button>
+  <button id="phoneMemo" aria-haspopup="dialog" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3H19V16L14 21H5ZM14 21V16H19M9 8H15M9 12H14"/></svg>備忘錄</button>
   <button id="phoneWater" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C10 6 4 11 4 15A8 8 0 0 0 20 15C20 11 14 6 12 2ZM9 15H15M12 12V18"/></svg>回報水質</button>
   <button id="phoneAI" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15Q1 3 21 4Q21 23 8 19M3 22L15 10"/></svg>AI 與曲線</button>
   <button id="phoneHistory" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5V10H8M3 10A9 9 0 1 1 4 17M12 7V13L16 15"/></svg>歷史</button>
@@ -130,6 +130,15 @@
 <div class="panel scroll"><table><thead></thead><tbody></tbody></table></div>
 </section>
 </main>
+<dialog id="memoDialog" aria-labelledby="memoTitle">
+  <div class="photoBar"><h2 id="memoTitle">備忘錄</h2><button id="memoClose" aria-label="關閉備忘錄">×</button></div>
+  <div class="memoActions"><input id="memoDate" type="date" aria-label="備忘日期"><button id="memoToday">今天</button></div>
+  <textarea id="memoText" aria-label="備忘內容" rows="6" placeholder="記下今天的生長觀察、換水時間或待辦事項…"></textarea>
+  <div class="memoActions"><button id="memoSave">儲存備忘錄</button><button id="memoDelete" hidden>刪除</button></div>
+  <div id="memoStatus" role="status"></div>
+  <small>每天一則，僅存在此瀏覽器。清除網站資料會移除所有備忘錄。</small>
+  <h3>我的備忘錄</h3><div id="memoList"></div>
+</dialog>
 <dialog id="trendDialog" aria-labelledby="trendTitle">
   <div class="photoBar"><h2 id="trendTitle">AI 分析與生長曲線</h2><button type="button" id="trendClose" aria-label="關閉生長曲線">×</button></div>
   <div class="trendFilters">
