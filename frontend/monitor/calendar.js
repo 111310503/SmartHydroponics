@@ -38,6 +38,58 @@
   const photos = new Map();
   const published = new Map();
   const uploads = new Map();
+  const paired=new Map();
+  let comparisonVersion=0;
+  const pairKey=(key,views,g)=>[batchOf(key),key,views,g].join('/');
+  async function compareDay(key){
+    const version=++comparisonVersion;
+    const views=overhead(key)?1:4;
+    const panel=byId('compareResult'), thumbs=byId('pairThumbs');
+    const getPair=day=>['A','B'].map(g=>paired.get(pairKey(day,views,g))?.urls||[]);
+    const sets=getPair(key);
+    byId('pairGuide').textContent=key+' · '+(views===1?'每組一張整盤俯視照':'每組四張，依左前、右前、左後、右後拍攝')+'。以各組最近一次上傳為準。';
+    thumbs.replaceChildren();
+    for(const [i,urls] of sets.entries()){
+      const group=i?'B':'A';
+      byId('upload'+group).disabled=key>taipei.format(new Date());
+      byId('upload'+group).textContent=(urls.length?'重新上傳 ':'＋ ')+group+' 組';
+      const col=document.createElement('div');
+      for(const [j,src] of urls.entries()){
+        const a=document.createElement('a'),img=new Image();
+        a.href=src;a.target='_blank';a.rel='noopener';img.src=src;
+        img.alt=group+' 組 '+(views===1?'俯視':['左前','右前','左後','右後'][j]);a.append(img);col.append(a);
+      }
+      thumbs.append(col);
+    }
+    if(sets.some(s=>s.length!==views)){
+      panel.textContent='等待 '+['A','B'].filter((_,i)=>sets[i].length!==views).join('、')+' 組照片。未標組別的照片不列入比較。';return;
+    }
+    panel.textContent='正在比對兩組照片…';
+    try{
+      const result=await window.measurePair(sets,views);
+      if(version!==comparisonVersion)return;
+      const [a,b]=result;
+      const prior=[...paired.keys()].map(k=>k.split('/')[1]).filter(day=>day<key&&batchOf(day)===batchOf(key)&&getPair(day).every(s=>s.length===views)).sort().pop();
+      panel.replaceChildren();
+      const line=text=>{const p=document.createElement('p');p.textContent=text;panel.append(p);};
+      const delta=x=>(x>0?'+':'')+(x*100).toFixed(1);
+      const table=document.createElement('table');
+      for(const [label,field] of [['影像指標',''],['植株覆蓋率','cover'],['葉片綠色比','green'],['葉片偏黃比','yellow']]){
+        const tr=table.insertRow();tr.insertCell().textContent=label;
+        result.forEach((r,i)=>tr.insertCell().textContent=field?(100*r[field]).toFixed(1)+'%':(i?'B 組':'A 組'));
+      }
+      line('AI 比較 · '+key);panel.append(table);
+      const gap=a.cover-b.cover;
+      line(Math.abs(gap)<.0005?'兩組覆蓋率相近。':(gap>0?'A':'B')+' 組覆蓋率較高，相差 '+(100*Math.abs(gap)).toFixed(1)+' 個百分點。');
+      if(Math.max(a.yellow,b.yellow)>.15)line('偏黃區域較多，請核對葉色、補光色偏與背景。');
+      if(!prior){line('累積兩天同批、同角度組合的照片後可比較變化。');return;}
+      try{
+        const old=await window.measurePair(getPair(prior),views);
+        if(version!==comparisonVersion)return;
+        line('相較 '+prior+'，覆蓋率變化為 A 組 '+delta(a.cover-old[0].cover)+'、B 組 '+delta(b.cover-old[1].cover)+' 個百分點。');
+      }catch{if(version===comparisonVersion)line('前次照片無法可靠辨識，僅顯示當日比較。');}
+    }catch(e){if(version===comparisonVersion)panel.textContent=e.message;}
+  }
   const seedPhotos = new Map(), seedRows = new Map();
   const sowDay = '2026-12-27';
   let nurseryMode = true, seedReady = false, editingDay, revision = 0;
@@ -122,11 +174,15 @@
   // Only the seven archived pairs have a two-photo protocol.
   const firstBatch = ['10','11','12','17','18','20','23'].map(day=>'2026-11-'+day);
   const batchOf = key => nurseryMode && key>=sowDay ? 3 : firstBatch.includes(key) ? 1 : key >= '2026-12-09' ? 2 : 0;
+  function visibleDates(){
+    const pairedDays=[...paired.keys()].map(k=>k.split('/')).filter(([b,d])=>+b===batchOf(d)).map(parts=>parts[1]);
+    return [...photos.keys(),...pairedDays];
+  }
   function openBatch(batch) {
     nurseryMode=batch===3;
     combinePhotos();
     if(nurseryMode){render(today,true);return;}
-    const latest = [...photos.keys()].filter(key=>batchOf(key)===batch).sort().pop();
+    const latest = visibleDates().filter(key=>batchOf(key)===batch).sort().pop();
     const key = latest || (batch===1 ? firstBatch.at(-1) : '2026-12-09');
     render(Solar.fromYmd(...key.split('-').map(Number)),true);
   }
@@ -134,8 +190,15 @@
   byId('batchTwo').onclick = () => openBatch(2);
   byId('batchThree').onclick = () => openBatch(3);
   function addUploads(rows) {
-    for (const {date,src,batch} of rows) {
+    for (const {date,src,batch,tower,views,taken} of rows) {
       if (!src.startsWith('/api/photos/')) continue;
+      if(tower){
+        const id=[batch===3?3:firstBatch.includes(date)?1:date>='2026-12-09'?2:0,date,views,tower].join('/');
+        if(!paired.has(id)||paired.get(id).taken<taken)paired.set(id,{taken,urls:[]});
+        const group=paired.get(id);
+        if(group.taken===taken&&!group.urls.includes(src))group.urls.push(src);
+        continue;
+      }
       const store=batch===3?seedPhotos:uploads;
       if (!store.has(date)) store.set(date,[]);
       if (!store.get(date).includes(src)) store.get(date).push(src);
@@ -158,19 +221,27 @@
           photos.set(date,[...(photos.get(date) || []),...urls]);
       }
     }
-    const latest = [...photos.keys()].sort().pop();
+    const latest = visibleDates().sort().pop();
     byId('lastPhoto').hidden = !latest;
     byId('lastPhoto').onclick = () => render(Solar.fromYmd(...latest.split('-').map(Number)),true);
     byId('photoLegend').textContent = latest ? '● 有生長照片 · 選日期查看，點照片放大' : '';
     if (dialog.open) render(selected);
   }
   window.addEventListener('growthchange',combinePhotos);
-  byId('addDaily').onclick = () => {
+  byId('addDaily').onclick = () => openUpload('');
+  for(const g of ['A','B'])byId('upload'+g).onclick=()=>openUpload(g);
+  byId('openCompare').onclick=()=>{
+    byId('calendarOpen').click();
+    byId('compareBox').scrollIntoView({block:'center'});
+  };
+  function openUpload(g){
     const seed=batchOf(selected.toYmd())===3;
     const key=selected.toYmd(), top=overhead(key);
     const row=latestSeed(key);
-    byId('dailyDialog').dataset.top=top?'1':'0';
-    byId('dailyDate').readOnly=seed;
+    byId('dailyDialog').dataset.tower=g;
+    byId('dailyDialog').dataset.views=top?'1':'4';
+    byId('dailyDialog').dataset.top=top&&!g?'1':'0';
+    byId('dailyDate').readOnly=seed||!!g;
     byId('libraryFiles').multiple=!top;
     byId('dailyLimit').hidden=top;
     byId('seedTotal').value=byId('sown').value||row?.sown||'';
@@ -181,6 +252,13 @@
     byId('dailyTitle').textContent=top?'俯視照 · 發芽辨識':'新增每日照片';
     byId('seedHint').hidden=!top;
     byId('towerHint').hidden=top;
+    byId('pairHint').hidden=!g;
+    if(g){
+      byId('dailyTitle').textContent=g+' 組 · 比較照片';
+      byId('pairHint').textContent=top?'只選一張本組整盤俯視照，請讓整盤入鏡。':'依序加入左前、右前、左後、右後各一張。';
+      byId('dailyLimit').hidden=byId('seedHint').hidden=byId('towerHint').hidden=true;
+      byId('dailySave').textContent='公開上傳 '+g+' 組比較照片';
+    }
     byId('dailyDate').value = selected.toYmd();
     byId('dailyDialog').showModal();
   };
@@ -202,7 +280,7 @@
       byId('sprouts').value=detail.partial.sprouts;
       byId('seedStage').value=detail.partial.stage;
     }
-    byId('dayAlbum').scrollIntoView({block:'nearest'});
+    byId(detail.rows[0]?.tower?'compareBox':'dayAlbum').scrollIntoView({block:'nearest'});
   });
   const viewer = byId('photoViewer');
   let position = 0;
@@ -228,6 +306,7 @@
     const strip = byId('dayPhotos');
     const publicDay = date => batchOf(date)===3 ? (seedPhotos.get(date)||[]) : [...(published.get(date)||[]),...(uploads.get(date)||[])];
     const batch = batchOf(key);
+    compareDay(key);
     seedPanel.hidden=batch!==3;
     if (batch===3) seedInfo(key);
     else {editingDay=null;byId('seedCode').value='';}
@@ -246,7 +325,7 @@
     byId('dailyResult').textContent = '';
     const localCount = batch===3?0:window.growthByDate?.get(key)?.length || 0;
     const label = batch===3?'第三批小白菜':batch===1 ? '第一批小白菜' : batch===2 ? '第二批唐山萵苣' : '生長照片';
-    byId('photoCount').textContent = items.length ? label+' · '+items.length+' 張'+(localCount ? '（本機 '+localCount+' 張）' : '') : '這天尚無照片';
+    byId('photoCount').textContent = items.length ? label+' · '+items.length+' 張'+(localCount ? '（本機 '+localCount+' 張）' : '') : '尚無一般每日照片';
     items.forEach((src,i) => {
       const button = document.createElement('button');
       const image = new Image();
@@ -318,6 +397,10 @@
       button.setAttribute('aria-pressed', day === date.getDay());
       button.setAttribute('aria-label',solar.toYmd()+' 農曆'+lunarDate(lunar)+' '+traditional(special || ''));
       const items = photos.get(solar.toYmd());
+      if(['A','B'].some(g=>[1,4].some(n=>paired.has(pairKey(solar.toYmd(),n,g))))){
+        button.classList.add('hasPhotos');
+        button.setAttribute('aria-label',button.getAttribute('aria-label')+'，有分組照片');
+      }
       if (batchOf(solar.toYmd())===3 && seedRows.has(solar.toYmd())) {
         button.classList.add('seedRecorded');
         button.setAttribute('aria-label',button.getAttribute('aria-label')+'，有育苗紀錄');

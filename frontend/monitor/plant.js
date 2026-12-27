@@ -120,6 +120,25 @@
     return {stats,count:valid.length,issues};
   }
 
+  window.measurePair=async (sets,views)=>{
+    const forest=await loadForest(),seen=new Set(),results=[];
+    for(const [i,urls] of sets.entries()){
+      if(urls.length!==views)throw new Error('照片數量不足。');
+      const avg={cover:0,green:0,yellow:0};
+      for(const [j,src] of urls.entries()){
+        const name=(i?'B':'A')+' 組 '+(views===1?'俯視照':['左前','右前','左後','右後'][j]);
+        let r;
+        try{r=await measure(src,forest);}catch{throw new Error(name+'讀取失敗，請重新選取日期。');}
+        if(r.error)throw new Error(name+' · '+r.error);
+        if(seen.has(r.fingerprint))throw new Error(name+'與其他照片重複，請重新上傳該組。');
+        seen.add(r.fingerprint);
+        for(const key of Object.keys(avg))avg[key]+=r[key]/views;
+      }
+      results.push(avg);
+    }
+    return results;
+  };
+
   window.dailyPlantReport = async (date,urls,prior,previousUrls,required=4) => {
     const version = ++reportVersion;
     const panel = get('dailyAI');

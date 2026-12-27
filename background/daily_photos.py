@@ -1,4 +1,5 @@
 import base64
+import time
 from datetime import date, datetime, timedelta, timezone
 
 
@@ -21,6 +22,8 @@ def setup(db):
 
 
 def describe(day, key):
+    if day.startswith(('A','B')):
+        return dict(describe(day[16:],key),tower=day[0],views=int(day[1]),taken=int(day[2:15]))
     if day.startswith('seed-'):
         return {'date':day[5:], 'batch':3, 'src':f'/api/photos/{key}.jpg'}
     return {'date': day, 'src': f'/api/photos/{key}.jpg'}
@@ -62,6 +65,11 @@ def save(db, body):
         if day < '2026-12-27':
             raise ValueError('早於第三批播種日')
         day = 'seed-'+day
+    if 'tower' in body:
+        views=body.get('views')
+        if body['tower'] not in ('A','B') or type(views) is not int or views not in (1,4) or len(photos)!=views or (views==1 and body.get('batch')!=3):
+            raise ValueError('請確認組別與照片數量')
+        day=f"{body['tower']}{views}{int(time.time()*1000)}-{day}"
     images = []
     for item in photos:
         if not isinstance(item, str) or len(item) > 1400000:

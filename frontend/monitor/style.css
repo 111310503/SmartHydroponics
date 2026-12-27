@@ -29,6 +29,31 @@
 .towerPanel button:disabled{cursor:default}
 #lampStatus{font-size:14px;color:#c5dfda;min-height:42px}
 #lampError{color:#a03d17;margin:10px 0}
+.planHead{border-top:1px solid #ffffff38;margin-top:14px;padding-top:14px;display:flex;justify-content:space-between;font-weight:700}
+.planHead small{color:#c2e7df;font-weight:400}
+#planList{display:grid;gap:6px;margin:10px 0}
+#planList button,#openCompare,#compareBox button{border-radius:10px;min-height:44px;font-size:14px;padding:8px;color:white;background:#26474c}
+#planList button{text-align:left;padding-left:16px}
+#openCompare{background:#c8f0d8;color:#124c3d;width:100%}
+#planDialog{max-height:90dvh;overflow:auto}
+#planDialog select,#planDialog input{display:block;width:100%;min-width:0;border:1px solid #afc9be;padding:10px;border-radius:10px;font-size:16px;background:white;color:#123d30}
+#planDialog label{min-width:0}
+#planError{color:#982919}
+#compareBox{background:white;border:1px solid #c9e1d7;border-radius:14px;padding:14px;margin:12px 0;color:#1e4b42}
+#compareBox h3{font-size:17px}
+#compareBox small{display:block;font-size:14px;line-height:1.55;color:#406357}
+#compareBox .pair{margin:10px 0}
+#compareBox button{background:#09604e}
+#pairThumbs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#pairThumbs div{display:flex;flex-wrap:wrap}
+#pairThumbs a{flex:1 0 50%;min-width:0}
+#pairThumbs img{width:100%;aspect-ratio:1;object-fit:contain;background:#193b36;display:block}
+#compareResult{margin:8px 0;font-size:14px}
+#compareResult p{margin:5px 0}
+#compareResult table{font-size:14px;min-width:0;width:100%;border-collapse:collapse}
+#compareResult td{padding:6px 3px;text-align:right;white-space:normal;border-bottom:1px solid #d9ede6}
+#compareResult td:first-child{text-align:left}
+#compareResult tr:first-child{background:#e5f6ef;font-weight:bold}
 .sensors .towerPanel{display:block;padding:16px;background:linear-gradient(140deg,#102f36,#0a212a)}
 .stripHead{display:flex;align-items:center;justify-content:space-between}
 .stripHead h2{margin:0;color:white;font-size:20px}
@@ -271,6 +296,7 @@ h2{font-size:18px}
 #dailyPreview img{display:block;width:100%;aspect-ratio:3/4;object-fit:contain;background:#183c35}
 #dailyPreview button::after,#dayPhotos .localPhoto::after{position:absolute;background:#06352bea;color:white;font-size:12px;padding:2px 5px;bottom:0;left:0;content:"本機"}
 #dailyPreview button::after{content:"×";font-size:19px;top:0;right:0;bottom:auto;left:auto;border-radius:0 0 0 8px}
+#dailyPreview button span{position:absolute;bottom:0;left:0;width:100%;background:#0b3835de;color:white;font-size:14px}
 #dailyPrivacy{font-size:14px;color:#45645b;margin:12px 0}
 #dailySave:disabled{opacity:.5}
 #dailyError{color:#a13b19;margin-bottom:8px}

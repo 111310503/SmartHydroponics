@@ -64,6 +64,9 @@
   <svg id="dualFrame" viewBox="0 0 420 246" aria-label="共用角鐵外框，正面左塔 A、右塔 B"></svg>
   <div id="strips"></div>
   <p id="lampStatus" role="status"></p>
+  <div class="planHead">每日補光排程 <small>臺灣時間</small></div>
+  <div id="planList"><button id="planA">A 組 · 讀取中</button><button id="planB">B 組 · 讀取中</button></div>
+  <button id="openCompare">比較 A、B 組生長狀況</button>
 </section>
 <div class="heading"><h2>環境感測</h2><span id="envTime">等待感測器回報</span></div>
 <div class="grid" id="environment"></div>
@@ -122,6 +125,18 @@
 <div class="panel scroll"><table><thead></thead><tbody></tbody></table></div>
 </section>
 </main>
+<dialog id="planDialog" aria-labelledby="planTitle">
+  <form id="planForm">
+    <h2 id="planTitle">補光排程</h2>
+    <label>控制方式<select id="planEnabled"><option value="0">手動逐條控制</option><option value="1">每天自動開關四條燈</option></select></label>
+    <div class="pair"><label>開燈<input id="planStart" type="time" required></label><label>關燈<input id="planStop" type="time" required></label></div>
+    <p id="planHours"></p>
+    <small>臺灣時間 · 儲存後即套用到實體燈，控制板上線時依當下時段執行。改回手動會維持當前輸出，請確認燈況。</small>
+    <label>回報代碼<input id="planCode" type="password" required autocomplete="off"></label>
+    <p id="planError" role="alert"></p>
+    <div class="pair"><button type="button" id="planCancel">取消</button><button class="primary" id="planSave">儲存排程</button></div>
+  </form>
+</dialog>
 <dialog id="lampDialog" aria-labelledby="lampTitle">
   <form id="lampForm">
     <h2 id="lampTitle">控制實體補光燈</h2>
@@ -172,6 +187,14 @@
         <p id="seedMessage" role="status"></p>
       </section>
       <div id="dayAlbum">
+        <section id="compareBox">
+          <h3>A、B 組生長比較</h3>
+          <small id="pairGuide"></small>
+          <div class="pair"><button id="uploadA">＋ A 組</button><button id="uploadB">＋ B 組</button></div>
+          <div id="pairThumbs"></div>
+          <div id="compareResult" role="status"></div>
+          <small>請固定光線、距離與角度。覆蓋率反映畫面中的葉片占比，無法單憑照片判定補光效果。</small>
+        </section>
         <button id="addDaily" class="primary" type="button" aria-haspopup="dialog">＋ 新增每日照片</button>
         <p id="dailyResult" role="status"></p>
         <strong id="photoCount"></strong>
@@ -200,6 +223,7 @@
   <small id="dailyLimit">一次可加 1～4 張，每張最多 15 MB。點縮圖上的 × 可移除。</small>
   <small id="towerHint">第一批小白菜的歷史日期採用雙照分析。其他日期請拍齊左前、右前、左後、右後，同日滿 4 張不同的公開照片後自動分析。系統無法辨認方位。</small>
   <small id="seedHint" hidden>從正上方拍一張，整盤入鏡、四邊對齊，避開綠色背景。每張最多 15 MB。</small>
+  <small id="pairHint" hidden></small>
   <div id="dailyPreview"></div>
   <section id="seedReview" hidden>
     <label>實際播種總粒數<input id="seedTotal" type="number" min="1" max="9999" inputmode="numeric" placeholder="請填入實際粒數" required></label>

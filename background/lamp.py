@@ -1,13 +1,39 @@
 import time
+import re
+
+
+def light_plan(db, body=None):
+    if body is not None:
+        if not isinstance(body, dict):
+            raise ValueError('資料格式錯誤')
+        tower, enabled, start, stop = (body.get(k) for k in ('tower','enabled','start','stop'))
+        if (tower not in ('A','B') or type(enabled) is not bool or start==stop or
+            not all(isinstance(t,str) and re.fullmatch(r'([01]\d|2[0-3]):[0-5]\d',t) for t in (start,stop))):
+            raise ValueError('請確認組別和排程時間')
+        db.execute('INSERT OR REPLACE INTO light_plan(tower,enabled,start,stop) VALUES(?,?,?,?)',(tower,int(enabled),start,stop))
+    return dict(plans=[dict(zip(('tower','enabled','start','stop'),r)) for r in db.execute('SELECT tower,enabled,start,stop FROM light_plan ORDER BY tower')])
+
+
+def scheduled(mask, plans, now):
+    t=time.strftime('%H:%M',time.gmtime(now+28800))
+    for p in plans:
+        if p['enabled']:
+            bits=15 if p['tower']=='A' else 240
+            a,b=p['start'],p['stop']
+            on=a<=t<b if a<b else (t>=a or t<b)
+            mask=mask|bits if on else mask&~bits
+    return mask
 
 
 def strips(db, data=None, device=False):
     now = int(time.time())
     if data is None:
+        plans=light_plan(db)['plans']
         row = db.execute('SELECT reported,seen,target,expires FROM strips WHERE id=1').fetchone()
         if not row or row[1] < now-15:
-            return dict(online=False, mask=None, pending=None)
-        return dict(online=True, mask=row[0], pending=row[2] if (row[3] or 0)>now else None)
+            return dict(online=False, mask=None, pending=None,plans=plans)
+        goal=scheduled(row[2] if (row[3] or 0)>now else row[0],plans,now)
+        return dict(online=True, mask=row[0], pending=goal if goal!=row[0] else None,plans=plans)
     mask = data.get('mask') if isinstance(data, dict) else None
     if type(mask) is not int or not 0 <= mask <= 255:
         raise ValueError('燈條狀態無效')
@@ -20,6 +46,8 @@ def strips(db, data=None, device=False):
     before = data.get('before')
     if type(before) is not int or not 0 <= before <= 255:
         raise ValueError('缺少原始狀態')
+    if any(p['enabled'] and (mask^before)&(15 if p['tower']=='A' else 240) for p in light_plan(db)['plans']):
+        raise ValueError('請先停用該組排程')
     if not db.execute("""UPDATE strips SET target=?,expires=? WHERE id=1 AND seen>=?
       AND reported=? AND (expires IS NULL OR expires<=?)""",(mask,now+15,now-15,before,now)).rowcount:
         raise ValueError('控制板離線或狀態已變更')

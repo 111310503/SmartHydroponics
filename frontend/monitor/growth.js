@@ -173,6 +173,11 @@
       image.src = item.url;
       image.alt = '移除第 '+(i+1)+' 張';
       button.append(image);
+      if(daily.dataset.tower&&daily.dataset.views==='4'){
+        const angle=document.createElement('span');
+        angle.textContent=['左前','右前','左後','右後'][i];
+        button.append(angle);
+      }
       button.onclick = () => {
         URL.revokeObjectURL(item.url);
         pending.splice(i,1);
@@ -195,7 +200,7 @@
   async function pickDaily(event) {
     const files = Array.from(event.target.files);
     event.target.value = '';
-    if(overhead()&&files.length+pending.length>1){
+    if((overhead()||daily.dataset.views==='1')&&files.length+pending.length>1){
       feedback.textContent='請先點縮圖的 × 移除原照，再選一張俯視照。';return;
     }
     if (files.length + pending.length > 4) {
@@ -225,6 +230,8 @@
     if (!el('dailyDate').reportValidity() || !pending.length || busy) return;
     if (!el('dailyCode').reportValidity()) return;
     const date = el('dailyDate').value;
+    const tower=daily.dataset.tower||undefined,views=tower?Number(daily.dataset.views):undefined;
+    if(tower&&pending.length!==views){feedback.textContent='本組需要 '+views+' 張照片';return;}
     let nursery;
     if(overhead()){
       if(!total.reportValidity()||!count.reportValidity())return;
@@ -248,7 +255,7 @@
       })));
       const response = await fetch('/api/photos',{method:'POST',signal:controller.signal,
         headers:{'Content-Type':'application/json',Authorization:'Bearer '+code},
-        body:JSON.stringify({date,photos,batch:daily.dataset.batch==='3'?3:undefined})});
+        body:JSON.stringify({date,photos,tower,views,batch:daily.dataset.batch==='3'?3:undefined})});
       const rows = await response.json();
       if (!response.ok) { feedback.textContent = rows.error || '上傳失敗'; return; }
       let record;

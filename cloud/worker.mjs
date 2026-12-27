@@ -50,6 +50,32 @@ async function save(request, env, kind) {
   return Response.json({id:result.meta.last_row_id},{status:201});
 }
 
+function scheduledMask(mask,plans,now){
+  const minute=Math.floor((now+28800)/60)%1440;
+  const at=t=>Number(t.slice(0,2))*60+Number(t.slice(3));
+  for(const p of plans){
+    if(!p.enabled)continue;
+    const a=at(p.start),b=at(p.stop),bits=p.tower==='A'?15:240;
+    const on=a<b?minute>=a&&minute<b:minute>=a||minute<b;
+    mask=on?mask|bits:mask&~bits;
+  }
+  return mask;
+}
+async function plansFor(db){
+  return (await db.prepare('SELECT tower,enabled,start,stop FROM light_plan ORDER BY tower').all()).results;
+}
+async function lightPlan(request,env){
+  if(request.method==='POST'){
+    if(!await authorize(request,env.OPERATOR_CODE_HASH))return error('回報代碼不正確',401);
+    const {tower,enabled,start,stop}=await request.json().catch(()=>null)||{};
+    const valid=t=>typeof t==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(t);
+    if(!['A','B'].includes(tower)||typeof enabled!=='boolean'||!valid(start)||!valid(stop)||start===stop)
+      return error('請選擇不同的開燈與關燈時間');
+    await env.DB.prepare('INSERT INTO light_plan(tower,enabled,start,stop) VALUES(?,?,?,?) ON CONFLICT(tower) DO UPDATE SET enabled=excluded.enabled,start=excluded.start,stop=excluded.stop')
+      .bind(tower,Number(enabled),start,stop).run();
+  }
+  return Response.json({plans:await plansFor(env.DB)},{headers:{'Cache-Control':'no-store'}});
+}
 async function strips(request,env,device) {
   const now=Math.floor(Date.now()/1000), db=env.DB;
   const valid=n=>Number.isInteger(n)&&n>=0&&n<=255;
@@ -62,18 +88,23 @@ async function strips(request,env,device) {
         ON CONFLICT(id) DO UPDATE SET reported=excluded.reported,seen=excluded.seen,
         expires=CASE WHEN target=excluded.reported THEN NULL ELSE expires END
         RETURNING target,expires`).bind(body.mask,now).first();
-      return Response.json({command:row.expires>now?row.target:-1});
+      const desired=scheduledMask(row.expires>now?row.target:body.mask,await plansFor(db),now);
+      return Response.json({command:desired===body.mask?-1:desired});
     }
     if(!valid(body.before))return error('缺少原始狀態');
+    const plans=await plansFor(db);
+    if(plans.some(p=>p.enabled&&((body.mask^body.before)&(p.tower==='A'?15:240))))return error('請先停用該組排程',409);
     const row=await db.prepare(`UPDATE strips SET target=?,expires=? WHERE id=1 AND seen>=?
       AND reported=? AND (expires IS NULL OR expires<=?) RETURNING reported`)
       .bind(body.mask,now+15,now-15,body.before,now).first();
     if(!row)return error('控制板離線、狀態已改變或仍在執行，請重新確認。',409);
-    return Response.json({online:true,mask:row.reported,pending:body.mask});
+    return Response.json({online:true,mask:row.reported,pending:body.mask,plans});
   }
   const row=await db.prepare('SELECT * FROM strips WHERE id=1').first();
   const online=!!row&&row.seen>=now-15;
-  return Response.json({online,mask:online?row.reported:null,pending:online&&row.expires>now?row.target:null},
+  const plans=await plansFor(db);
+  const desired=online?scheduledMask(row.expires>now?row.target:row.reported,plans,now):null;
+  return Response.json({online,plans,mask:online?row.reported:null,pending:online&&desired!==row.reported?desired:null},
     {headers:{'Cache-Control':'no-store'}});
 }
 
@@ -172,11 +203,13 @@ async function history(db, params) {
 
 // Store one day's submission atomically. The key records JPEG lengths so
 // readers can request a single frame without downloading the whole batch.
-const batchName = /^(?:seed-)?(\d{4}-\d{2}-\d{2})_([a-f0-9-]{36})_([1-9]\d{0,6}(?:-[1-9]\d{0,6}){0,3})$/;
+const batchName = /^(?:seed-)?(?:[AB][14]\d{13}-)?(\d{4}-\d{2}-\d{2})_([a-f0-9-]{36})_([1-9]\d{0,6}(?:-[1-9]\d{0,6}){0,3})$/;
 function photoRows(name) {
   const match = batchName.exec(name);
   if (!match) return [];
+  const pair=/^(?:seed-)?([AB])([14])(\d{13})-/.exec(name);
   return match[3].split('-').map((_,i) => ({date:match[1],src:'/api/photos/'+name+'/'+i+'.jpg',
+    ...(pair?{tower:pair[1],views:Number(pair[2]),taken:Number(pair[3])}:{}),
     ...(name.startsWith('seed-')?{batch:3}:{})}));
 }
 async function dailyPhotos(request,env,path) {
@@ -187,7 +220,9 @@ async function dailyPhotos(request,env,path) {
     if (!bucket) return error('照片儲存空間尚未啟用',503);
     if (!request.headers.get('Content-Type')?.startsWith('application/json') ||
         Number(request.headers.get('Content-Length')) > 6000000) return error('照片過大或格式不符',413);
-    const {date,photos,batch} = await request.json().catch(()=>null) || {};
+    const {date,photos,batch,tower,views} = await request.json().catch(()=>null) || {};
+    if(tower!==undefined&&(!['A','B'].includes(tower)||![1,4].includes(views)||photos?.length!==views||
+      (views===1&&batch!==3)))return error('請確認組別與照片數量');
     if (batch===3 && date<'2026-12-27') return error('早於第三批播種日');
     if (typeof date !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(date) || date < '1901-01-01' ||
         date > '2100-12-31' || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0,10) !== date ||
@@ -200,7 +235,7 @@ async function dailyPhotos(request,env,path) {
       if (raw.length < 100 || !raw.startsWith('\xff\xd8\xff') || !raw.endsWith('\xff\xd9')) return error('照片格式錯誤');
       parts.push(Uint8Array.from(raw,c=>c.charCodeAt(0)));
     }
-    const name = (batch===3?'seed-':'')+date+'_'+crypto.randomUUID()+'_'+parts.map(p=>p.length).join('-');
+    const name = (batch===3?'seed-':'')+(tower?tower+views+String(Date.now())+'-':'')+date+'_'+crypto.randomUUID()+'_'+parts.map(p=>p.length).join('-');
     await bucket.put(prefix+name,await new Blob(parts).arrayBuffer());
     return Response.json(photoRows(name),{status:201});
   }
@@ -247,6 +282,7 @@ export default {
   async fetch(request,env) {
     const url = new URL(request.url);
     const path = url.pathname;
+    if (path==='/api/light-plan'&&['GET','POST'].includes(request.method))return lightPlan(request,env);
     if (path==='/api/strips'&&['GET','POST'].includes(request.method))return strips(request,env,false);
     if (path==='/api/strips/report'&&request.method==='POST')return strips(request,env,true);
     if (path === '/api/nursery') return nursery(request,env);

@@ -1,5 +1,54 @@
 (() => {
   const get=id=>document.getElementById(id);
+  const editor=get('planDialog'), start=get('planStart'), stop=get('planStop');
+  let plans=[],group,loaded=false,writing=false;
+  const planFor=g=>plans.find(p=>p.tower===g);
+  const automatic=i=>real&&planFor(i<4?'A':'B')?.enabled;
+  function duration(a,b){
+    const minute=t=>Number(t.slice(0,2))*60+Number(t.slice(3));
+    const n=(minute(b)-minute(a)+1440)%1440;
+    return !a||!b||!n?'請設定不同時間':(b<a?'跨日 · ':'')+Math.floor(n/60)+' 小時 '+(n%60)+' 分';
+  }
+  function displayPlans(data){
+    plans=data;loaded=true;
+    for(const g of ['A','B']){
+      const p=planFor(g);
+      get('plan'+g).textContent=g+' 組 · '+(p?.enabled?p.start+' – '+(p.stop<p.start?'次日 ':'')+p.stop:'手動')+'　設定';
+    }
+    render();
+  }
+  async function fetchPlans(){
+    try{displayPlans((await getData('/api/light-plan')).plans);}
+    catch{for(const g of ['A','B'])get('plan'+g).textContent=g+' 組 · 點此重試';}
+  }
+  for(const g of ['A','B'])get('plan'+g).onclick=async()=>{
+    if(!loaded)await fetchPlans();
+    if(!loaded||editor.open)return;
+    group=g;
+    const p=planFor(g);
+    get('planTitle').textContent=g+' 組 · 實體補光排程';
+    get('planEnabled').value=String(p?.enabled||0);
+    start.value=p?.start||'06:00';stop.value=p?.stop||'18:00';
+    get('planError').textContent='';
+    start.oninput();
+    editor.showModal();
+  };
+  start.oninput=stop.oninput=()=>get('planHours').textContent=duration(start.value,stop.value);
+  get('planCancel').onclick=()=>editor.close();
+  editor.onclose=()=>get('planCode').value='';
+  editor.oncancel=e=>{if(writing)e.preventDefault();};
+  get('planForm').onsubmit=async e=>{
+    e.preventDefault();
+    if(writing||start.value===stop.value)return;
+    writing=get('planSave').disabled=get('planCancel').disabled=true;
+    try{
+      const saved=await getData('/api/light-plan',{method:'POST',headers:{'Content-Type':'application/json',
+        Authorization:'Bearer '+get('planCode').value.trim()},
+        body:JSON.stringify({tower:group,enabled:get('planEnabled').value==='1',start:start.value,stop:stop.value})});
+      revision++;displayPlans(saved.plans);editor.close();poll();
+    }catch(err){get('planError').textContent=err.message;}
+    finally{writing=get('planSave').disabled=get('planCancel').disabled=false;}
+  };
   const dialog=get('lampDialog'), svg=get('dualFrame');
   const names=Array.from({length:8},(_,i)=>(i<4?'A':'B')+(i%4+1)+' '+['左前','右前','左後','右後'][i%4]);
   const tower=x=>`<g transform="translate(${x},0)">
@@ -56,11 +105,11 @@
       const on=!!(mask&(1<<i)),g=get('rod'+i);
       const wait=real&&device?.pending!=null&&((device.pending^mask)&(1<<i));
       const state=wait?'待回報':mask==null?'未知':on?'已開':'已關';
-      b.lastChild.textContent=state;b.disabled=locked();
+      b.lastChild.textContent=(automatic(i)?'自動 · ':'')+state;b.disabled=!!(locked()||automatic(i));
       for(const el of [b,g]){
         if(mask==null)el.removeAttribute('aria-pressed');else el.setAttribute('aria-pressed',on);
       }
-      g.setAttribute('aria-disabled',locked());
+      g.setAttribute('aria-disabled',b.disabled);
       g.setAttribute('aria-label',names[i]+' '+state);
       const bar=g.querySelector('path');
       bar.setAttribute('stroke',wait?'#ffcf72':on?'#ff98ff':'#85739d');
@@ -74,12 +123,12 @@
   async function poll(){
     if(!real||sending||document.hidden)return;
     const id=++revision;
-    try{const next=await getData('/api/strips');if(id===revision)device=next;}
+    try{const next=await getData('/api/strips');if(id===revision){device=next;displayPlans(next.plans);}}
     catch{if(id===revision)device={error:true};}
     if(id===revision)render();
   }
   function toggle(i){
-    if(locked())return;
+    if(locked()||automatic(i))return;
     if(!real){preview^=1<<i;render();return;}
     action={before:device.mask,mask:device.mask^(1<<i)};
     get('lampTitle').textContent=((action.mask&(1<<i))?'開啟 ':'關閉 ')+names[i]+' 燈條';
@@ -106,6 +155,7 @@
   get('realLamp').onclick=()=>mode(true);
   document.addEventListener('visibilitychange',poll);
   setInterval(poll,3500);
+  fetchPlans();
   render();
 })();
 

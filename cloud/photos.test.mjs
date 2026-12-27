@@ -42,6 +42,14 @@ test('daily photos require an operator, keep same-day batches and serve individu
   assert.equal(image.batch,3);
   assert.equal((await call(image.src)).status,200);
   assert.equal((await (await call('/api/photos')).json()).filter(r=>r.batch===3).length,1);
+  for(const tower of ['A','B']){
+    const upload=await call('/api/photos',{method:'POST',
+      headers:{Authorization:'Bearer fixture','Content-Type':'application/json'},
+      body:JSON.stringify({date:'2026-12-27',batch:3,tower,views:1,photos:[pics[0]]})});
+    const [row]=await upload.json();
+    assert.equal(row.tower,tower);assert.equal(row.batch,3);assert.equal(row.views,1);
+    assert.equal((await call(row.src)).status,200);
+  }
 });
 
 test('seedling data needs operator code and distinguishes unknown from zero', async t=>{
