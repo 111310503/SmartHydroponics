@@ -160,7 +160,8 @@
     busy = value;
     for(const input of el('seedReview').querySelectorAll('input,select,button'))input.disabled=busy;
     for (const id of ['dailyClose','dailyLibrary','dailyCamera','dailyDate','dailyCode']) el(id).disabled = busy;
-    el('dailySave').disabled = busy || !pending.length;
+    el('dailySave').disabled = busy || !pending.length || (!!daily.dataset.tower&&pending.length!==2);
+    if(daily.dataset.tower&&!busy)el('dailySave').textContent=pending.length===2?'公開上傳 '+daily.dataset.tower+' 組兩張照片':pending.length?'還差一張照片':'請選兩張照片';
     for (const button of el('dailyPreview').children) button.disabled = busy;
   }
   function previews() {
@@ -173,9 +174,9 @@
       image.src = item.url;
       image.alt = '移除第 '+(i+1)+' 張';
       button.append(image);
-      if(daily.dataset.tower&&daily.dataset.views==='4'){
+      if(daily.dataset.tower){
         const angle=document.createElement('span');
-        angle.textContent=['左前','右前','左後','右後'][i];
+        angle.textContent='第 '+(i+1)+' 張';
         button.append(angle);
       }
       button.onclick = () => {
@@ -200,6 +201,9 @@
   async function pickDaily(event) {
     const files = Array.from(event.target.files);
     event.target.value = '';
+    if(daily.dataset.tower&&files.length+pending.length>2){
+      feedback.textContent='每組限兩張，請移除多餘照片後再選。';return;
+    }
     if((overhead()||daily.dataset.views==='1')&&files.length+pending.length>1){
       feedback.textContent='請先點縮圖的 × 移除原照，再選一張俯視照。';return;
     }

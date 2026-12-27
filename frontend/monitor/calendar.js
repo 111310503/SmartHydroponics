@@ -43,11 +43,11 @@
   const pairKey=(key,views,g)=>[batchOf(key),key,views,g].join('/');
   async function compareDay(key){
     const version=++comparisonVersion;
-    const views=overhead(key)?1:4;
+    const views=[2,1,4].find(n=>['A','B'].some(g=>paired.has(pairKey(key,n,g))))||2;
     const panel=byId('compareResult'), thumbs=byId('pairThumbs');
     const getPair=day=>['A','B'].map(g=>paired.get(pairKey(day,views,g))?.urls||[]);
     const sets=getPair(key);
-    byId('pairGuide').textContent=key+' · '+(views===1?'每組一張整盤俯視照':'每組四張，依左前、右前、左後、右後拍攝')+'。以各組最近一次上傳為準。';
+    byId('pairGuide').textContent=key+' · A、B 各兩張，共四張。'+(views===2?'兩組請採相同角度及順序。':'目前顯示舊紀錄，每組 '+views+' 張。新比較需兩組各上傳兩張。');
     thumbs.replaceChildren();
     for(const [i,urls] of sets.entries()){
       const group=i?'B':'A';
@@ -57,7 +57,7 @@
       for(const [j,src] of urls.entries()){
         const a=document.createElement('a'),img=new Image();
         a.href=src;a.target='_blank';a.rel='noopener';img.src=src;
-        img.alt=group+' 組 '+(views===1?'俯視':['左前','右前','左後','右後'][j]);a.append(img);col.append(a);
+        img.alt=group+' 組 '+(views===2?'第 '+(j+1)+' 張':views===1?'俯視':['左前','右前','左後','右後'][j]);a.append(img);col.append(a);
       }
       thumbs.append(col);
     }
@@ -239,10 +239,10 @@
     const key=selected.toYmd(), top=overhead(key);
     const row=latestSeed(key);
     byId('dailyDialog').dataset.tower=g;
-    byId('dailyDialog').dataset.views=top?'1':'4';
+    byId('dailyDialog').dataset.views=g?'2':top?'1':'4';
     byId('dailyDialog').dataset.top=top&&!g?'1':'0';
     byId('dailyDate').readOnly=seed||!!g;
-    byId('libraryFiles').multiple=!top;
+    byId('libraryFiles').multiple=!!g||!top;
     byId('dailyLimit').hidden=top;
     byId('seedTotal').value=byId('sown').value||row?.sown||'';
     byId('trayStage').value=row?.stage==='移植'?'播種':row?.stage||'播種';
@@ -255,7 +255,8 @@
     byId('pairHint').hidden=!g;
     if(g){
       byId('dailyTitle').textContent=g+' 組 · 比較照片';
-      byId('pairHint').textContent=top?'只選一張本組整盤俯視照，請讓整盤入鏡。':'依序加入左前、右前、左後、右後各一張。';
+      byId('pairHint').textContent='請選兩張不同照片。'+(top?'建議依序拍育苗盤左半、右半。':'建議依序拍正面、背面。')+'兩組請保持相同順序。';
+      byId('dailySave').disabled=true;
       byId('dailyLimit').hidden=byId('seedHint').hidden=byId('towerHint').hidden=true;
       byId('dailySave').textContent='公開上傳 '+g+' 組比較照片';
     }
@@ -397,7 +398,7 @@
       button.setAttribute('aria-pressed', day === date.getDay());
       button.setAttribute('aria-label',solar.toYmd()+' 農曆'+lunarDate(lunar)+' '+traditional(special || ''));
       const items = photos.get(solar.toYmd());
-      if(['A','B'].some(g=>[1,4].some(n=>paired.has(pairKey(solar.toYmd(),n,g))))){
+      if(['A','B'].some(g=>[1,2,4].some(n=>paired.has(pairKey(solar.toYmd(),n,g))))){
         button.classList.add('hasPhotos');
         button.setAttribute('aria-label',button.getAttribute('aria-label')+'，有分組照片');
       }

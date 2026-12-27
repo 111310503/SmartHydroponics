@@ -37,6 +37,9 @@ test('comparison uses both groups and refuses reused images',async()=>{
     {window,fetch:async()=>({ok:true,json:async()=>[]})});
   const [a,b]=await window.measurePair([[10,20,30,40],[50,60,70,80]],4);
   assert.equal(a.cover,.25);assert.equal(b.cover,.65);
+  const [left,right]=await window.measurePair([[10,30],[50,70]],2);
+  assert.equal(left.cover,.2);assert.equal(right.cover,.6);
+  await assert.rejects(window.measurePair([[10,30],[30,40]],2),/重複/);
   await assert.rejects(window.measurePair([[10],[10]],1),/重複/);
   await assert.rejects(window.measurePair([[10],[20]],4),/不足/);
 });

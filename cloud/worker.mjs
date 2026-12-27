@@ -203,11 +203,11 @@ async function history(db, params) {
 
 // Store one day's submission atomically. The key records JPEG lengths so
 // readers can request a single frame without downloading the whole batch.
-const batchName = /^(?:seed-)?(?:[AB][14]\d{13}-)?(\d{4}-\d{2}-\d{2})_([a-f0-9-]{36})_([1-9]\d{0,6}(?:-[1-9]\d{0,6}){0,3})$/;
+const batchName = /^(?:seed-)?(?:[AB][124]\d{13}-)?(\d{4}-\d{2}-\d{2})_([a-f0-9-]{36})_([1-9]\d{0,6}(?:-[1-9]\d{0,6}){0,3})$/;
 function photoRows(name) {
   const match = batchName.exec(name);
   if (!match) return [];
-  const pair=/^(?:seed-)?([AB])([14])(\d{13})-/.exec(name);
+  const pair=/^(?:seed-)?([AB])([124])(\d{13})-/.exec(name);
   return match[3].split('-').map((_,i) => ({date:match[1],src:'/api/photos/'+name+'/'+i+'.jpg',
     ...(pair?{tower:pair[1],views:Number(pair[2]),taken:Number(pair[3])}:{}),
     ...(name.startsWith('seed-')?{batch:3}:{})}));
@@ -221,8 +221,8 @@ async function dailyPhotos(request,env,path) {
     if (!request.headers.get('Content-Type')?.startsWith('application/json') ||
         Number(request.headers.get('Content-Length')) > 6000000) return error('照片過大或格式不符',413);
     const {date,photos,batch,tower,views} = await request.json().catch(()=>null) || {};
-    if(tower!==undefined&&(!['A','B'].includes(tower)||![1,4].includes(views)||photos?.length!==views||
-      (views===1&&batch!==3)))return error('請確認組別與照片數量');
+    if(tower!==undefined&&(!['A','B'].includes(tower)||views!==2||photos?.length!==2))
+      return error('A、B 組比較每組需兩張照片');
     if (batch===3 && date<'2026-12-27') return error('早於第三批播種日');
     if (typeof date !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(date) || date < '1901-01-01' ||
         date > '2100-12-31' || !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0,10) !== date ||

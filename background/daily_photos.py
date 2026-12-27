@@ -67,7 +67,7 @@ def save(db, body):
         day = 'seed-'+day
     if 'tower' in body:
         views=body.get('views')
-        if body['tower'] not in ('A','B') or type(views) is not int or views not in (1,4) or len(photos)!=views or (views==1 and body.get('batch')!=3):
+        if body['tower'] not in ('A','B') or type(views) is not int or views!=2 or len(photos)!=2:
             raise ValueError('請確認組別與照片數量')
         day=f"{body['tower']}{views}{int(time.time()*1000)}-{day}"
     images = []

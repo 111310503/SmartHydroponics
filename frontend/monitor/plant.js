@@ -126,7 +126,7 @@
       if(urls.length!==views)throw new Error('照片數量不足。');
       const avg={cover:0,green:0,yellow:0};
       for(const [j,src] of urls.entries()){
-        const name=(i?'B':'A')+' 組 '+(views===1?'俯視照':['左前','右前','左後','右後'][j]);
+        const name=(i?'B':'A')+' 組 '+(views===2?'第 '+(j+1)+' 張':views===1?'俯視照':['左前','右前','左後','右後'][j]);
         let r;
         try{r=await measure(src,forest);}catch{throw new Error(name+'讀取失敗，請重新選取日期。');}
         if(r.error)throw new Error(name+' · '+r.error);

@@ -45,11 +45,20 @@ test('daily photos require an operator, keep same-day batches and serve individu
   for(const tower of ['A','B']){
     const upload=await call('/api/photos',{method:'POST',
       headers:{Authorization:'Bearer fixture','Content-Type':'application/json'},
-      body:JSON.stringify({date:'2026-12-27',batch:3,tower,views:1,photos:[pics[0]]})});
+      body:JSON.stringify({date:'2026-12-27',batch:3,tower,views:2,photos:pics})});
     const [row]=await upload.json();
-    assert.equal(row.tower,tower);assert.equal(row.batch,3);assert.equal(row.views,1);
+    assert.equal(row.tower,tower);assert.equal(row.batch,3);assert.equal(row.views,2);
     assert.equal((await call(row.src)).status,200);
   }
+  for(const count of [1,3,4]){
+    const res=await call('/api/photos',{method:'POST',
+      headers:{Authorization:'Bearer fixture','Content-Type':'application/json'},
+      body:JSON.stringify({date:'2026-12-27',batch:3,tower:'A',views:count,photos:[...pics,...pics].slice(0,count)})});
+    assert.equal(res.status,400);
+  }
+  const groups=(await (await call('/api/photos')).json()).filter(row=>row.tower);
+  assert.equal(groups.length,4);
+  assert.ok(groups.every(row=>row.views===2));
 });
 
 test('seedling data needs operator code and distinguishes unknown from zero', async t=>{
