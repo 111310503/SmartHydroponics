@@ -50,6 +50,33 @@ async function save(request, env, kind) {
   return Response.json({id:result.meta.last_row_id},{status:201});
 }
 
+async function strips(request,env,device) {
+  const now=Math.floor(Date.now()/1000), db=env.DB;
+  const valid=n=>Number.isInteger(n)&&n>=0&&n<=255;
+  if(request.method==='POST'){
+    if(!await authorize(request,device?env.DEVICE_TOKEN_HASH:env.OPERATOR_CODE_HASH))return error('代碼不正確',401);
+    const body=await request.json().catch(()=>null);
+    if(!valid(body?.mask))return error('燈條狀態無效');
+    if(device){
+      const row=await db.prepare(`INSERT INTO strips(id,reported,seen) VALUES(1,?,?)
+        ON CONFLICT(id) DO UPDATE SET reported=excluded.reported,seen=excluded.seen,
+        expires=CASE WHEN target=excluded.reported THEN NULL ELSE expires END
+        RETURNING target,expires`).bind(body.mask,now).first();
+      return Response.json({command:row.expires>now?row.target:-1});
+    }
+    if(!valid(body.before))return error('缺少原始狀態');
+    const row=await db.prepare(`UPDATE strips SET target=?,expires=? WHERE id=1 AND seen>=?
+      AND reported=? AND (expires IS NULL OR expires<=?) RETURNING reported`)
+      .bind(body.mask,now+15,now-15,body.before,now).first();
+    if(!row)return error('控制板離線、狀態已改變或仍在執行，請重新確認。',409);
+    return Response.json({online:true,mask:row.reported,pending:body.mask});
+  }
+  const row=await db.prepare('SELECT * FROM strips WHERE id=1').first();
+  const online=!!row&&row.seen>=now-15;
+  return Response.json({online,mask:online?row.reported:null,pending:online&&row.expires>now?row.target:null},
+    {headers:{'Cache-Control':'no-store'}});
+}
+
 async function lamp(request,env,device) {
   const db = env.DB;
   const now = Math.floor(Date.now()/1000);
@@ -220,6 +247,8 @@ export default {
   async fetch(request,env) {
     const url = new URL(request.url);
     const path = url.pathname;
+    if (path==='/api/strips'&&['GET','POST'].includes(request.method))return strips(request,env,false);
+    if (path==='/api/strips/report'&&request.method==='POST')return strips(request,env,true);
     if (path === '/api/nursery') return nursery(request,env);
     if (path === '/api/photos' || path.startsWith('/api/photos/'))
       return dailyPhotos(request,env,path).catch(()=>error('照片服務暫時無法使用',503));

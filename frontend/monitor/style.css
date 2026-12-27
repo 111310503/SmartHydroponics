@@ -29,6 +29,21 @@
 .towerPanel button:disabled{cursor:default}
 #lampStatus{font-size:14px;color:#c5dfda;min-height:42px}
 #lampError{color:#a03d17;margin:10px 0}
+.sensors .towerPanel{display:block;padding:16px;background:linear-gradient(140deg,#102f36,#0a212a)}
+.stripHead{display:flex;align-items:center;justify-content:space-between}
+.stripHead h2{margin:0;color:white;font-size:20px}
+#stripCount{font-size:14px;color:#d9c5ff}
+#dualFrame{display:block;width:100%;max-height:285px;touch-action:manipulation}
+#dualFrame .rod{cursor:pointer}
+#dualFrame .rod:focus{outline:2px solid white}
+#strips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#strips button{min-height:60px;color:#ede9ff;background:#213c48;border:1px solid #506073;padding:5px 0;border-radius:10px;font-size:14px}
+#strips button[aria-pressed=true]{background:#583482;border-color:#efb6ff;color:white}
+#strips span{display:block;font-size:13px;color:#dbdee9}
+#strips button[aria-pressed=true] span{color:#fff}
+#strips button:disabled{opacity:.76}
+.sensors #lampStatus{margin:12px 0 0;min-height:24px;line-height:1.5;font-size:14px}
+.sensors .lampModes button[aria-pressed=false]{color:#e2e9eb}
 @media(max-width:560px){
   .towerPanel{padding:10px;gap:8px}
   .lampControls{padding:0}

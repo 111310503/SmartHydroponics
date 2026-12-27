@@ -2,11 +2,11 @@
 
 ## 養成蔗監控
 
-目前硬體採用 [Arduino UNO R3、DHT11、光敏電阻與 Raspberry Pi 4 USB 回報](firmware/uno_r3/README.md)。此版本不控制補光燈。下方 ESP32 範例為其他硬體選項。
+目前硬體採用 [Arduino UNO R3、DHT11、光敏電阻與 Raspberry Pi 4 USB 回報](firmware/uno_r3/README.md)。支援雙塔共用角鐵外框，兩組各四條直立補光燈。
 
 ### 水培塔補光燈
 
-「虛擬試燈」可點塔身或開關預覽。切換到「實體控制」後，控制板須在最近 30 秒內回報，才可使用 operator_code 送出指令。顯示的開關狀態來自 GPIO 輸出回讀，實際發光狀況需另行確認。斷網期間控制板維持最後輸出，重新啟動時預設關燈。
+「虛擬試燈」可點選模型上的燈條或編號按鈕。實體控制使用 /api/strips 及 /api/strips/report，須套用 0003_strips.sql，並在 Pi 啟用 UNO_LIGHTS。15 秒未回報視為離線。下方舊版 ESP32 單路 API 與雙塔燈控分開。
 
 ESP32 範例在 settings.h 使用 LAMP_PIN（預設 -1 停用）和 LAMP_ACTIVE_LEVEL（HIGH 或 LOW），請依實際控制模組設定。每 5 秒以 device_token 向 /api/lamp/report 回報布林值 on，回應 command 為 1 開、0 關、-1 維持。操作端 GET /api/lamp 讀取狀態，POST /api/lamp 指定布林值 on。指令有效期 30 秒。雲端部署須套用 0001_lamp.sql。
 

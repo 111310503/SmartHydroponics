@@ -56,20 +56,14 @@
   <span class="viewMonth">月曆與照片</span>
 </button>
 <section class="towerPanel" aria-label="水培塔補光燈">
-  <button id="tower" type="button" aria-label="點擊水培塔切換補光燈" aria-pressed="false">
-    <img src="/tower.jpg?v=2" alt="白色分節水培塔與交錯的黑色種植杯，兩側為模擬燈條">
-  </button>
-  <div class="lampControls">
-    <h2>水培塔補光燈</h2>
+  <div class="stripHead"><h2>雙塔補光燈</h2><span id="stripCount"></span></div>
     <div class="lampModes">
       <button id="demoLamp" aria-pressed="true">虛擬試燈</button>
       <button id="realLamp" aria-pressed="false">實體控制</button>
     </div>
-    <button id="lampSwitch" role="switch" aria-checked="false">
-      <span id="lampLabel">模擬關燈</span><span class="track"></span>
-    </button>
-    <p id="lampStatus" role="status">點選水培塔或開關，預覽補光效果。</p>
-  </div>
+  <svg id="dualFrame" viewBox="0 0 420 246" aria-label="共用角鐵外框，正面左塔 A、右塔 B"></svg>
+  <div id="strips"></div>
+  <p id="lampStatus" role="status"></p>
 </section>
 <div class="heading"><h2>環境感測</h2><span id="envTime">等待感測器回報</span></div>
 <div class="grid" id="environment"></div>

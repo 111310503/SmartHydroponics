@@ -1,4 +1,4 @@
-"""Raspberry Pi USB bridge for the UNO R3. Only sends environment readings."""
+"""Raspberry Pi USB bridge for sensors and optional active-high drivers."""
 import argparse
 import getpass
 import json
@@ -35,6 +35,21 @@ def upload(values, token):
         return json.load(response)['id']
 
 
+def sync_lights(usb, raw, token):
+    mask = int(raw.strip().split(b',')[1])
+    if not 0 <= mask <= 255:
+        raise ValueError()
+    req = Request(ENDPOINT.rsplit('/', 1)[0]+'/strips/report',
+                  data=json.dumps(dict(mask=mask)).encode(), headers={
+                      'Content-Type':'application/json','Authorization':'Bearer '+token})
+    start = time.monotonic()
+    with build_opener(DirectOnly).open(req,timeout=4) as response:
+        target = json.load(response)['command']
+    if type(target) is not int or not -1 <= target <= 255 or time.monotonic()-start>5:
+        return
+    usb.write(f"L,{mask if target==-1 else target:03d}\n".encode('ascii'))
+
+
 def select_port(ports):
     boards = [p.device for p in ports if p.vid in (0x2341, 0x2A03, 0x1A86, 0x10C4, 0x0403)]
     return boards[0] if len(boards) == 1 else None
@@ -68,11 +83,20 @@ def main():
             with serial.Serial(port, 9600, timeout=45, exclusive=True) as usb:
                 print('USB 已連線', port)
                 usb.reset_input_buffer()
+                last_lights = -100
                 while True:
                     raw = usb.readline(128)
                     if not raw:
                         print('45 秒未收到資料，重新連線')
                         break
+                    if raw.startswith(b'LIGHTS,'):
+                        if not args.test and os.getenv('UNO_LIGHTS')=='1' and time.monotonic()-last_lights>=1:
+                            try:
+                                sync_lights(usb,raw,token)
+                            except (OSError,ValueError,KeyError,TypeError):
+                                print('燈控同步失敗，等待重新連線')
+                            last_lights=time.monotonic()
+                        continue
                     if raw.strip() == b'DHT_ERROR':
                         print('DHT11 讀取失敗，請檢查接線')
                         continue

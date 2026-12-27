@@ -1,0 +1,7 @@
+CREATE TABLE IF NOT EXISTS strips (
+  id INTEGER PRIMARY KEY CHECK(id=1),
+  reported INTEGER NOT NULL,
+  seen INTEGER NOT NULL,
+  target INTEGER,
+  expires INTEGER
+);

@@ -31,7 +31,7 @@ def prepare_monitor():
                            device_token=secrets.token_urlsafe(24)), file, indent=2)
     with closing(get_connection()) as db:
         daily_photos.setup(db)
-        for name in ('0000_monitor.sql', '0001_lamp.sql'):
+        for name in ('0000_monitor.sql', '0001_lamp.sql','0003_strips.sql'):
             db.executescript((ROOT / 'cloud/drizzle' / name).read_text(encoding='utf8'))
     return json.loads(path.read_text())
 
@@ -79,13 +79,18 @@ def daily_picture(key):
 
 
 @monitor.get('/api/lamp')
+@monitor.get('/api/strips')
 def lamp_status():
     with closing(get_connection()) as db:
+        if request.path=='/api/strips':
+            return jsonify(lamp.strips(db)),200,{'Cache-Control':'no-store'}
         return jsonify(lamp.status(db)), 200, {'Cache-Control': 'no-store'}
 
 
 @monitor.post('/api/lamp')
 @monitor.post('/api/lamp/report')
+@monitor.post('/api/strips')
+@monitor.post('/api/strips/report')
 def lamp_update():
     device = request.path.endswith('/report')
     key = 'device_token' if device else 'operator_code'
@@ -94,6 +99,8 @@ def lamp_update():
         return jsonify(error='寫入代碼不正確'), 401
     try:
         with closing(get_connection()) as db, db:
+            if request.path.startswith('/api/strips'):
+                return jsonify(lamp.strips(db, request.get_json(silent=True) or {}, device))
             return jsonify(lamp.update(db, request.get_json(silent=True), device))
     except ValueError as exc:
         return jsonify(error=str(exc)), 400
