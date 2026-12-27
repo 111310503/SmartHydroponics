@@ -208,6 +208,11 @@ h2{font-size:18px}
 #dailyAI p{font-size:14px;margin:6px 0 0;color:#285747}
 #dailyAI div{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;text-align:center;margin:12px 0}
 #dailyAI b{display:block;font-size:18px;color:#095a40}
+#cropContext{margin:12px 0;padding:14px;background:#f4f8fb;border-radius:14px;color:#193d4a;text-align:left;line-height:1.55}
+#cropContext strong{font-size:16px}
+#cropContext h4{margin:12px 0 0;font-size:14px;color:#19566b}
+#cropContext p{font-size:14px;margin:5px 0;color:#2e505e}
+#cropContext a{display:inline-block;font-size:14px;color:#075c65;text-decoration:underline;margin:8px 14px 0 0}
 #dayPhotos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
 #dayPhotos button{padding:0;overflow:hidden;background:#16382f}
 #dayPhotos img{display:block;width:100%;aspect-ratio:3/4;object-fit:contain}

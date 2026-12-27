@@ -102,6 +102,19 @@ function csvLine(row, kind) {
 }
 
 async function history(db, params) {
+  if (params.has('day')) {
+    const day = params.get('day');
+    const midnight = Date.parse(day+'T00:00:00Z');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(midnight) ||
+        new Date(midnight).toISOString().slice(0,10)!==day) return error('日期無效');
+    const bounds = [-8,16].map(hours=>new Date(midnight+hours*3600000).toISOString());
+    const range = ' WHERE measured_at >= ? AND measured_at < ?';
+    const [air,water] = await db.batch([
+      db.prepare('SELECT count(*) AS n,avg(temperature) AS mean,max(temperature) AS peak FROM environment'+range).bind(...bounds),
+      db.prepare('SELECT measured_at,ec,ph FROM water'+range+' ORDER BY measured_at DESC,id DESC LIMIT 1').bind(...bounds)
+    ]);
+    return Response.json({day,air:air.results[0],water:water.results[0]||null},{headers:{'Cache-Control':'no-store'}});
+  }
   const kind = params.get('kind') || 'environment';
   if (!Object.hasOwn(columns,kind)) return error('未知紀錄類型');
   const sql = 'SELECT * FROM '+kind+' ORDER BY measured_at DESC,id DESC';

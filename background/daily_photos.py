@@ -1,5 +1,18 @@
 import base64
-from datetime import date
+from datetime import date, datetime, timedelta
+
+
+def readings(db, day):
+    try:
+        start = datetime.strptime(day, '%Y-%m-%d') - timedelta(hours=8)
+        end = start + timedelta(days=1)
+    except (ValueError, OverflowError):
+        return None
+    bounds = tuple(v.isoformat(timespec='milliseconds')+'+00:00' for v in (start, end))
+    period = ' WHERE measured_at >= ? AND measured_at < ?'
+    air = db.execute('SELECT count(*) AS n, avg(temperature) AS mean, max(temperature) AS peak FROM environment'+period, bounds).fetchone()
+    water = db.execute('SELECT measured_at,ec,ph FROM water'+period+' ORDER BY measured_at DESC,id DESC LIMIT 1', bounds).fetchone()
+    return dict(day=day, air=dict(air), water=dict(water) if water else None)
 
 
 def setup(db):

@@ -159,20 +159,94 @@
         : stats.green > .65 ? '辨識到的植株區域以綠色為主。' : '葉色較混雜，請確認背景是否也被辨識為植株。');
       line((required===2?'僅比較同批小白菜的歷史照片。':'請自行確認四個方位。')+
         '光線與拍攝距離會影響數值，覆蓋率變化不等於實際生長量。');
-      if (!prior) return;
+      if (!prior) return stats;
       const trend = line('正在比對 '+prior+' 的照片…');
       const before = await dailyMetrics(previousUrls,version,required);
       if (version !== reportVersion) return;
       if (!before.stats) {
         trend.textContent = prior+' 可用照片不足 '+required+' 張，暫無法比較。';
-        return;
+        return stats;
       }
       const change = ((stats.cover-before.stats.cover)*100).toFixed(1);
       trend.textContent = '比 '+prior+' 的平均覆蓋率'+(+change===0 ? '持平。' :
         (+change>0?'增加 ':'減少 ')+Math.abs(change).toFixed(1)+' 個百分點。');
+      return stats;
     } catch {
       if (version === reportVersion) status.textContent = '分析暫時無法完成，請確認網路後重新選擇日期。';
     }
+  };
+
+  // Air temperatures are crop references. EC uses the meter's µS/cm unit.
+  const crops = {
+    1: {
+      name:'小白菜', ec:[1500,2000], ph:[7],
+      air:'冬用品種 15–20°C，夏用品種 20–25°C。未確認品種，兩組並列。',
+      source:'https://kmweb.moa.gov.tw/files/document/283568/c9f95a0a5af052bffce5c89917335f67_v1.pdf#page=9',
+      note:'水耕資料採 Pak Choi 類別。pH 為單一參考值，不據此判定異常。'
+    },
+    2: {
+      name:'唐山萵苣', ec:[1200,1800], ph:[6,7],
+      air:'生育期 18–21°C，達 24°C 以上時留意提早抽苔。',
+      source:'https://m.moa.gov.tw/TaiferCrops/Detail/115',
+      note:'採一般萵苣資料，尚無唐山萵苣專屬標準。'
+    }
+  };
+  function compare(value,[lo,hi]) {
+    return value<lo ? '低於參考範圍' : value>hi ? '高於參考範圍' : '在參考範圍內';
+  }
+  let dailyRequest;
+  window.cropContextReport = async (day,batch,observation) => {
+    dailyRequest?.abort();
+    const panel=get('cropContext'), crop=crops[batch];
+    panel.replaceChildren();
+    panel.hidden=!crop;
+    if (!crop) return;
+    const control=dailyRequest=new AbortController();
+    function add(tag,text) {
+      const node=document.createElement(tag);
+      node.textContent=text;
+      panel.append(node);
+      return node;
+    }
+    add('strong',crop.name+' · 當日栽培對照');
+    const finding=add('p','正在讀取當日量測…');
+    const actual=add('p','');
+    add('h4','生育期氣溫');
+    add('p',crop.air);
+    add('h4','水耕營養液');
+    add('p','EC '+crop.ec.join('–')+' µS/cm　pH '+crop.ph.map(n=>n.toFixed(1)).join('–'));
+    add('p',crop.note);
+    for (const [title,url] of [['農業部 · 氣溫',crop.source],['奧克拉荷馬州立大學 · 水耕','https://extension.okstate.edu/fact-sheets/electrical-conductivity-and-ph-guide-for-hydroponics']]) {
+      const a=add('a',title);
+      a.href=url; a.target='_blank'; a.rel='noopener noreferrer';
+    }
+    const timer=setTimeout(()=>control.abort(),10000);
+    try {
+      const response=await fetch('/api/history?day='+day,{signal:control.signal,cache:'no-store'});
+      if (!response.ok) throw new Error();
+      const data=await response.json();
+      if (data.day!==day || !data.air) throw new Error();
+      const {air,water}=data, lines=[], checks=[];
+      if (air.n) {
+        lines.push('氣溫 '+air.n+' 筆，平均 '+air.mean.toFixed(1)+'°C，最高 '+air.peak.toFixed(1)+'°C。');
+        if (batch===2 && air.peak>=24) checks.push('曾達 24°C，請查看中心莖是否伸長，並確認高溫持續時間。');
+        else if (batch===2) checks.push('平均氣溫'+compare(air.mean,[18,21])+'。');
+        else if (air.mean<15 || air.mean>25) checks.push('平均氣溫落在冬、夏兩組適溫之外，請確認品種與溫度紀錄。');
+        else checks.push('平均氣溫符合'+(air.mean===20?'冬、夏兩類':air.mean<20?'冬用':'夏用')+'品種的參考範圍。');
+      } else lines.push('當天沒有氣溫紀錄。');
+      if (water) {
+        const time=new Date(water.measured_at).toLocaleTimeString('zh-TW',{timeZone:'Asia/Taipei',hourCycle:'h23',hour:'2-digit',minute:'2-digit'});
+        lines.push('最後回報 '+time+'，EC '+water.ec+' µS/cm，pH '+water.ph+'。');
+        checks.push('EC '+compare(water.ec,crop.ec)+'。');
+        if (crop.ph.length===2) checks.push('pH '+compare(water.ph,crop.ph)+'。');
+      } else lines.push('當天沒有水質回報。');
+      actual.textContent=lines.join(' ');
+      finding.textContent=checks.join('') || '缺少當日實測，僅列栽培參考。';
+      const stats=await observation;
+      if (stats?.yellow>.15) finding.textContent+=' 照片偏黃區域較多，請在相同光線下複拍，不能單憑葉色判定缺肥。';
+    } catch {
+      finding.textContent='無法讀取當日量測，請重新選取日期。下方為參考值。';
+    } finally {clearTimeout(timer);}
   };
 
   function paint(slot, image) {

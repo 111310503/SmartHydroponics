@@ -176,6 +176,9 @@ def history():
     export = request.args.get('format') == 'csv'
     with closing(get_connection()) as db:
         db.row_factory = sqlite3.Row
+        if 'day' in request.args:
+            result = daily_photos.readings(db, request.args['day'])
+            return jsonify(result) if result else (jsonify(error='日期無效'), 400)
         sql = f'SELECT * FROM {kind} ORDER BY measured_at DESC,id DESC'
         rows = db.execute(sql if export else sql + ' LIMIT 100').fetchall()
     if not export:

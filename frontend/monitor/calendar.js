@@ -117,7 +117,8 @@
     byId('batchTwo').setAttribute('aria-pressed',String(batch===2));
     const prior = [...photos.keys()].filter(date => date < key && batchOf(date) === batch &&
       publicDay(date).length >= required).sort().pop();
-    window.dailyPlantReport(key, publicDay(key), prior, publicDay(prior),required);
+    const observation = window.dailyPlantReport(key, publicDay(key), prior, publicDay(prior),required);
+    window.cropContextReport(key,batch,observation);
     strip.classList.toggle('paired',batch===1);
     strip.replaceChildren();
     byId('dailyResult').textContent = '';
