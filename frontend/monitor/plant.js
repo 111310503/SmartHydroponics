@@ -25,7 +25,7 @@
     return sum / forest.length;
   }
 
-  function analyze(image, forest) {
+  function analyze(image, forest, daily = false) {
     const pixels = image.data;
     const overlay = new ImageData(new Uint8ClampedArray(pixels), image.width, image.height);
     const total = pixels.length / 4;
@@ -34,6 +34,8 @@
       const r = pixels[i], g = pixels[i+1], b = pixels[i+2];
       if (Math.max(r,g,b) < 28 || Math.min(r,g,b) > 246) clipped++;
       const features = [r,g,b,g-r,g-b,r-b,(2*g-r-b)/(r+g+b+1)];
+      // The tower, floor and dark planting cups can be false positives.
+      if (daily && (g < 45 || g-b < 12 || g < r*0.90 || g < b*1.15)) continue;
       if (pixels[i+3] < 128 || probability(features,forest) <= 0.55) {
         for (let channel = i; channel < i+3; channel++) overlay.data[channel] *= 0.2;
         continue;
@@ -43,12 +45,13 @@
       else if (r >= g*0.96 && g > b*1.35 && g > 65) yellow++;
     }
     if (clipped > total*0.85) throw new Error('曝光不足或過亮，請在均勻光線下重新拍照。');
-    if (plant < total*0.03) throw new Error('可辨識的植株區域太少，請拉近距離並讓葉片入鏡。');
+    if (daily && (plant < total*0.01 || green < plant*0.15)) throw new Error('可辨識的綠葉不足，請靠近葉片並使用自然光補拍。');
+    if (!daily && plant < total*0.03) throw new Error('可辨識的植株區域太少，請拉近距離並讓葉片入鏡。');
     if (plant > total*0.985) throw new Error('畫面幾乎全是植株色，請拉遠距離並保留素色背景。');
     return {image,overlay,cover:plant/total,green:green/plant,yellow:yellow/plant};
   }
 
-  async function readPhoto(file) {
+  async function readPhoto(file, limit = 540) {
     if (!['image/jpeg','image/webp','image/png'].includes(file.type) || file.size > 15*1024*1024) {
       throw new Error('請選擇 15 MB 以內的 JPG、PNG 或 WebP 照片。');
     }
@@ -57,7 +60,7 @@
       const photo = new Image();
       photo.src = url;
       await photo.decode();
-      const scale = Math.min(1,540/Math.max(photo.naturalWidth,photo.naturalHeight));
+      const scale = Math.min(1,limit/Math.max(photo.naturalWidth,photo.naturalHeight));
       const frame = document.createElement('canvas');
       frame.width = Math.round(photo.naturalWidth*scale);
       frame.height = Math.round(photo.naturalHeight*scale);
@@ -69,6 +72,106 @@
       URL.revokeObjectURL(url);
     }
   }
+
+  // Store only measurements and fingerprints, never the photos or reporting code.
+  let reportVersion = 0;
+  async function measure(src, forest) {
+    const cacheKey = 'daily-plant-v1:'+src;
+    try {
+      const hit = JSON.parse(sessionStorage.getItem(cacheKey));
+      if (hit) return hit;
+    } catch {}
+    const response = await fetch(src);
+    if (!response.ok) throw new Error();
+    const frame = await readPhoto(await response.blob(),320);
+    // Web Crypto is unavailable on plain HTTP on a local Wi-Fi network.
+    let fingerprint = 0;
+    for (const byte of frame.data) fingerprint = (Math.imul(fingerprint,31)+byte) >>> 0;
+    fingerprint = frame.width+'-'+frame.height+'-'+fingerprint;
+    let result;
+    try {
+      const {cover,green,yellow} = analyze(frame,forest,true);
+      result = {fingerprint,cover,green,yellow};
+    } catch (e) {
+      result = {fingerprint,error:e.message};
+    }
+    try { sessionStorage.setItem(cacheKey,JSON.stringify(result)); } catch {}
+    return result;
+  }
+
+  async function dailyMetrics(urls,version) {
+    const forest = await loadForest();
+    const seen = new Set(), valid = [], issues = new Map();
+    for (const [i,url] of urls.entries()) {
+      if (version !== reportVersion) return;
+      let row;
+      try { row = await measure(url,forest); }
+      catch { row = {error:'讀取失敗，請重新開啟農民曆。'}; }
+      let reason = row.error;
+      if (row.fingerprint && seen.has(row.fingerprint)) reason = '照片重複，請換個角度拍攝。';
+      if (row.fingerprint) seen.add(row.fingerprint);
+      if (reason) {
+        if (!issues.has(reason)) issues.set(reason,[]);
+        issues.get(reason).push(i+1);
+      } else valid.push(row);
+    }
+    const mean = field => valid.reduce((sum,row)=>sum+row[field],0)/valid.length;
+    const stats = valid.length >= 4 ? {cover:mean('cover'),green:mean('green'),yellow:mean('yellow')} : null;
+    return {stats,count:valid.length,issues};
+  }
+
+  window.dailyPlantReport = async (date,urls,prior,previousUrls) => {
+    const version = ++reportVersion;
+    const panel = get('dailyAI');
+    panel.hidden = !urls.length;
+    panel.replaceChildren();
+    if (!urls.length) return;
+    function line(message,tag='p') {
+      const node = document.createElement(tag);
+      node.textContent = message;
+      panel.append(node);
+      return node;
+    }
+    line('每日 AI 分析 · '+date,'strong');
+    if (urls.length < 4) {
+      line('已有 '+urls.length+' 張公開照片，還差 '+(4-urls.length)+' 張。請拍齊'+directions.join('、')+'。');
+      return;
+    }
+    const status = line('正在分析 '+urls.length+' 張公開照片…');
+    try {
+      const result = await dailyMetrics(urls,version);
+      if (version !== reportVersion) return;
+      const {stats,count,issues} = result;
+      status.textContent = stats ? '採用 '+count+' / '+urls.length+' 張公開照片，取各張平均值。'
+        : '可用照片 '+count+' 張，還需 '+(4-count)+' 張才能分析。';
+      for (const [reason,indices] of issues) line('第 '+indices.join('、')+' 張 · '+reason);
+      if (!stats) return;
+      const metrics = line('','div');
+      for (const [label,value] of [['植株覆蓋率',stats.cover],['葉片綠色比',stats.green],['葉片偏黃比',stats.yellow]]) {
+        const cell = document.createElement('span');
+        const number = document.createElement('b');
+        number.textContent = percent(value);
+        cell.append(label,number);
+        metrics.append(cell);
+      }
+      line(stats.yellow > .15 ? '偏黃區域較多，請先確認葉色和燈光，再對照水質紀錄。'
+        : stats.green > .65 ? '辨識到的植株區域以綠色為主。' : '葉色較混雜，請確認背景是否也被辨識為植株。');
+      line('請自行確認四個方位。光線與拍攝距離會影響數值，覆蓋率變化不等於實際生長量。');
+      if (!prior) return;
+      const trend = line('正在比對 '+prior+' 的照片…');
+      const before = await dailyMetrics(previousUrls,version);
+      if (version !== reportVersion) return;
+      if (!before.stats) {
+        trend.textContent = prior+' 可用照片不足 4 張，暫無法比較。';
+        return;
+      }
+      const change = ((stats.cover-before.stats.cover)*100).toFixed(1);
+      trend.textContent = '比 '+prior+' 的平均覆蓋率'+(+change===0 ? '持平。' :
+        (+change>0?'增加 ':'減少 ')+Math.abs(change).toFixed(1)+' 個百分點。');
+    } catch {
+      if (version === reportVersion) status.textContent = '分析暫時無法完成，請確認網路後重新選擇日期。';
+    }
+  };
 
   function paint(slot, image) {
     slot.canvas.hidden = !image;

@@ -100,6 +100,9 @@
   function showDay(key) {
     const items = photos.get(key) || [];
     const strip = byId('dayPhotos');
+    const publicDay = date => [...(published.get(date)||[]),...(uploads.get(date)||[])];
+    const prior = [...photos.keys()].filter(date => date < key && publicDay(date).length >= 4).sort().pop();
+    window.dailyPlantReport(key, publicDay(key), prior, publicDay(prior));
     strip.replaceChildren();
     byId('dailyResult').textContent = '';
     const localCount = window.growthByDate?.get(key)?.length || 0;

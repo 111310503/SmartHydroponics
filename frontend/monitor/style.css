@@ -199,6 +199,11 @@ h2{font-size:18px}
 #photoLegend{display:block;color:#076654;margin:10px 0}
 #lastPhoto{margin-left:auto}
 #dayAlbum{margin:8px 0;color:#10614e;font-size:14px}
+#dailyAI{margin:12px 0;padding:14px;background:#eaf6ee;border-radius:14px;color:#154839;line-height:1.55;text-align:left}
+#dailyAI strong{font-size:16px}
+#dailyAI p{font-size:14px;margin:6px 0 0;color:#285747}
+#dailyAI div{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;text-align:center;margin:12px 0}
+#dailyAI b{display:block;font-size:18px;color:#095a40}
 #dayPhotos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
 #dayPhotos button{padding:0;overflow:hidden;background:#16382f}
 #dayPhotos img{display:block;width:100%;aspect-ratio:3/4;object-fit:contain}

@@ -153,6 +153,7 @@
         <p id="dailyResult" role="status"></p>
         <strong id="photoCount"></strong>
         <div id="dayPhotos"></div>
+        <section id="dailyAI" hidden aria-live="polite" aria-atomic="true"></section>
       </div>
       <h3 id="chosenLunar"></h3>
       <p id="chosenCycle"></p>
@@ -173,6 +174,7 @@
   <input id="cameraFile" type="file" accept="image/*" capture="environment" hidden>
   <input id="libraryFiles" type="file" accept="image/*" multiple hidden>
   <small>一次可加 1～4 張，每張最多 15 MB。點縮圖上的 × 可移除。</small>
+  <small>請拍齊左前、右前、左後、右後。同日滿 4 張不同的公開照片後，農民曆會自動分析。系統無法辨認方位。</small>
   <div id="dailyPreview"></div>
   <label>回報代碼<input id="dailyCode" type="password" required autocomplete="off" placeholder="與水質回報使用相同代碼"></label>
   <p id="dailyPrivacy">上傳後所有訪客都能看到照片。請確認照片不含個人資料。如要私下記錄，請使用「AI 分析」的生長紀錄。</p>
