@@ -235,6 +235,7 @@ compact.addEventListener('change',adjustPhone);
 adjustPhone();
 for (const tab of ['Home','AI','History']) {
   el('phone'+tab).onclick = () => {
+    if(tab==='AI')return el('lettuceTrend').click();
     switchView(tab === 'History');
     document.body.classList.toggle('analysisOnly',tab === 'AI');
     phoneActive(tab);

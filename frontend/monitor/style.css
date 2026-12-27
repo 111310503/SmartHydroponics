@@ -426,3 +426,14 @@ h2{font-size:18px}
   .phone .monthGrid button{min-height:44px}
   .phone .primary{font-size:13px;padding:10px 7px}
 }
+
+#trendTabs[hidden],#archiveNote[hidden]{display:none}
+#compareResult{white-space:pre-line}
+#trendPhotos{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
+#trendPhotos div{font-weight:700;color:#08786b}
+#trendPhotos div+div{color:#803fa8}
+#trendPhotos a{display:inline-block;width:48%;margin:5px 2% 0 0;vertical-align:top}
+#trendPhotos strong{display:block}
+#trendPhotos img{width:100%;aspect-ratio:3/4;display:block;border-radius:9px;object-fit:contain;background:#edf3ef}
+#singlePlant{margin-top:18px}
+#singlePlant summary{cursor:pointer}

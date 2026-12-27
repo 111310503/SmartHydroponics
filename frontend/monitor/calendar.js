@@ -39,6 +39,48 @@
   const published = new Map();
   const uploads = new Map();
   const paired=new Map();
+  // Pixel counts per 360×480 view. Rebuild with cloud/lettuce_archive.py.
+  // Notion columns 1–2 are A (right), 3–4 B (left). Later dates follow the same camera sequence.
+  const archive={
+    '2026-12-09':[92, 15, 2, 0],
+    '2026-12-11':[19, 11, 51, 0],
+    '2026-12-12':[22, 0, 58, 0],
+    '2026-12-13':[37, 0, 101, 0],
+    '2026-12-14':[39, 0, 85, 0],
+    '2026-12-15':[43, 0, 88, 0],
+    '2026-12-16':[32, 0, 100, 0],
+    '2026-12-18':[14, 0, 12, 2],
+    '2026-12-21':[0, 0, 0, 0],
+    '2026-12-22':[0, 0, 48, 0],
+    '2026-12-23':[21, 0, 187, 21],
+    '2026-12-24':[2, 0, 216, 17],
+    '2026-12-25':[0, 0, 163, 13],
+    '2026-12-26':[20, 0, 170, 28],
+  };
+  const sourceLabel=day=>day<='2026-12-12'?'依 Notion 欄位分組':'公開相簿 · 依相同拍攝角度推定分組';
+  const shoot=n=>n==null?'訊號不足':(n*100).toFixed(3)+'%';
+  function archiveResult(day,sets){
+    const pixels=archive[day];
+    if(!pixels||!sets.every((urls,i)=>urls.length===2&&urls.every((src,j)=>src==='/garden-'+day+'-'+(i*2+j+1)+'.jpg')))return null;
+    return [0,2].map(i=>{
+      const hits=pixels[i]+pixels[i+1];
+      return hits<10?null:{cover:hits/(2*360*480)};
+    });
+  }
+  function describe(day,results,prior){
+    const [a,b]=results.map(r=>r?.cover);
+    let summary=sourceLabel(day)+'\nA 組（右側） '+shoot(a)+'　 B 組（左側） '+shoot(b);
+    if(a!=null&&b!=null)summary+='\n'+(a===b?'兩組可見占比相同。':(a>b?'A':'B')+' 組可見占比較高，相差 '+(100*Math.abs(a-b)).toFixed(3)+' 個百分點。');
+    if(prior){
+      const changes=results.map((r,i)=>{
+        if(!r||!prior.ai[i])return '';
+        const diff=(r.cover-prior.ai[i].cover)*100;
+        return (i?'B':'A')+' 組 '+(diff>0?'+':'')+diff.toFixed(3);
+      }).filter(Boolean);
+      if(changes.length)summary+='\n較 '+prior.day.slice(5)+'，'+changes.join('、')+' 個百分點。';
+    }
+    return summary;
+  }
   let comparisonVersion=0;
   const pairKey=(key,views,g)=>[batchOf(key),key,views,g].join('/');
   async function compareDay(key){
@@ -64,12 +106,20 @@
     if(sets.some(s=>s.length!==views)){
       panel.textContent='等待 '+['A','B'].filter((_,i)=>sets[i].length!==views).join('、')+' 組照片。未標組別的照片不列入比較。';return;
     }
+    const historic=archiveResult(key,sets);
+    if(historic){
+      const prev=Object.keys(archive).filter(d=>d<key).pop();
+      const ai=prev&&archiveResult(prev,getPair(prev));
+      byId('pairGuide').textContent=key+' · A 組右側 / B 組左側 · 各兩張';
+      panel.textContent='AI 可見幼苗占比（低信心）\n'+describe(key,historic,ai?{day:prev,ai}:null)+'\n拍攝距離與光線會影響結果，無法推算株高或健康狀況。';
+      return;
+    }
     panel.textContent='正在比對兩組照片…';
     try{
       const result=await window.measurePair(sets,views);
       if(version!==comparisonVersion)return;
       const [a,b]=result;
-      const prior=[...paired.keys()].map(k=>k.split('/')[1]).filter(day=>day<key&&batchOf(day)===batchOf(key)&&getPair(day).every(s=>s.length===views)).sort().pop();
+      const prior=[...paired.keys()].map(k=>k.split('/')[1]).filter(day=>day<key&&batchOf(day)===batchOf(key)&&!archiveResult(day,getPair(day))&&getPair(day).every(s=>s.length===views)).sort().pop();
       panel.replaceChildren();
       const line=text=>{const p=document.createElement('p');p.textContent=text;panel.append(p);};
       const delta=x=>(x>0?'+':'')+(x*100).toFixed(1);
@@ -97,13 +147,16 @@
   const hours=n=>n==null?'—':n===0?'0':n<36?'<0.01':(n/3600).toFixed(2);
   const dayOffset=(end,n)=>new Date(Date.parse(end)+86400000*n).toISOString().slice(0,10);
   let trendData=[],field='cover',focus=0,run=0,dimensions={},info='';
+  let archiveMode=false;
+  const display=n=>archiveMode&&n!=null?shoot(n):percent(n);
   function plot(id,light){
     const box=byId(id), w=Math.max(260,box.clientWidth||330),h=light?148:184;
     const bottom=h-27, count=trendData.length, step=(w-51)/count;
-    const x=i=>39+(i+.5)*step, y=v=>bottom-(bottom-14)*v/(light?24:100);
+    const scale=light?24:archiveMode?Math.max(.04,Math.ceil(Math.max(...trendData.flatMap(r=>r.ai.map(a=>a?.cover||0)))*2500)*.04):100;
+    const x=i=>39+(i+.5)*step, y=v=>bottom-(bottom-14)*v/scale;
     dimensions[id]={step,w};
-    const ticks=light?[0,6,12,18,24]:[0,25,50,75,100];
-    let svg='<svg role="img" aria-label="'+(light?'每日補光小時':fields[field])+'" viewBox="0 0 '+w+' '+h+'" font-size="12" fill="#48655e">';
+    const ticks=light?[0,6,12,18,24]:[0,1,2,3,4].map(i=>+(scale*i/4).toFixed(2));
+    let svg='<svg role="img" aria-label="'+(light?'每日補光小時':archiveMode?'可見幼苗占比':fields[field])+'" viewBox="0 0 '+w+' '+h+'" font-size="12" fill="#48655e">';
     for(const t of ticks)svg+='<path stroke="#d9e7e2" d="M39 '+y(t)+'H'+(w-10)+'"/><text x="34" y="'+(y(t)+4)+'" text-anchor="end">'+t+(light?'':'%')+'</text>';
     svg+='<rect x="'+(x(focus)-step/2)+'" y="8" width="'+step+'" height="'+(bottom-8)+'" fill="#185c4e" opacity=".07"/>';
     const labels=Math.min(count,Math.max(3,Math.floor((w-55)/61)));
@@ -136,7 +189,23 @@
     if(!trendData.length)return;
     plot('growthPlot',false);plot('lightPlot',true);
     const row=trendData[focus],l=row.light;
-    byId('trendFocus').textContent=row.day+' · '+fields[field]+' / 補光小時\n'+
+    const gallery=byId('trendPhotos');
+    gallery.replaceChildren();
+    if(row.sets)row.sets.forEach((urls,i)=>{
+      const col=document.createElement('div');
+      const group=(i?'B':'A')+' 組'+(row.historic?(i?' · 左側':' · 右側'):'');
+      const title=document.createElement('strong');title.textContent=group;col.append(title);
+      for(const src of urls){
+        const link=document.createElement('a'),img=document.createElement('img');
+        link.href=src;link.target='_blank';link.rel='noopener';
+        img.src=src;img.alt=row.day+' '+group;
+        link.append(img);col.append(link);
+      }
+      gallery.append(col);
+    });
+    const prev=trendData.slice(0,focus).reverse().find(r=>r.historic);
+    byId('trendFocus').textContent=row.historic?row.day+' · AI 可見幼苗占比\n'+describe(row.day,row.ai,prev)+
+      (l?'\n補光 A '+hours(l.a)+' / B '+hours(l.b)+' 小時':'\n無補光回報'):row.day+' · '+(archiveMode?'可見幼苗占比':fields[field])+' / 補光小時\n'+
       ['A','B'].map((g,i)=>g+' 組　'+percent(row.ai[i]?.[field])+'　/　'+hours(l?.[i?'b':'a'])+' 小時').join('\n')+
       '\n'+(l?'可核對 '+hours(l.tracked)+' 小時'+(l.tracked<86400?'（非全天）':''):'沒有燈控回報')+(row.note?'\n'+row.note:'');
     const table=byId('trendRows');
@@ -144,7 +213,7 @@
     for(let i=trendData.length-1;i>=0;i--){
       const r=trendData[i],tr=table.insertRow();
       if(i===focus)tr.className='active';
-      for(const v of [r.day.slice(5),...r.ai.map(a=>percent(a?.[field])),hours(r.light?.a),hours(r.light?.b),hours(r.light?.tracked)])tr.insertCell().textContent=v;
+      for(const v of [r.day.slice(5),...r.ai.map(a=>display(a?.[field])),hours(r.light?.a),hours(r.light?.b),hours(r.light?.tracked)])tr.insertCell().textContent=v;
       tr.onclick=()=>{focus=i;paintTrend();byId('trendFocus').scrollIntoView({block:'center'});};
     }
   }
@@ -172,6 +241,8 @@
     if(!endInput.reportValidity())return;
     const token=++run, end=endInput.value, batch=+byId('trendBatch').value,views=+byId('trendViews').value;
     const count=+byId('trendSpan').value;
+    await albumReady;
+    if(token!==run)return;
     trendData=Array.from({length:count},(_,i)=>({day:dayOffset(end,i-count+1),ai:[null,null]}));
     focus=count-1;
     byId('trendRange').textContent=trendData[0].day.slice(5)+' 至 '+end.slice(5);
@@ -189,7 +260,21 @@
     for(const row of trendData){
       row.light=lightMap.get(row.day);
       const sets=['A','B'].map(g=>paired.get([batch,row.day,views,g].join('/'))?.urls||[]);
-      if(sets.some(s=>s.length))jobs.push({row,sets});
+      if(sets.some(s=>s.length)){
+        row.sets=sets;
+        const result=batch===2&&archiveResult(row.day,sets);
+        if(result){row.ai=result;row.historic=true;}
+        jobs.push({row,sets});
+      }
+    }
+    archiveMode=jobs.some(j=>j.row.historic);
+
+    byId('trendTabs').hidden=archiveMode;
+    byId('archiveNote').hidden=!archiveMode;
+    if(archiveMode){
+      field='cover';
+      for(const b of byId('trendTabs').querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.field===field);
+      byId('archiveNote').textContent='可見幼苗占比 · A 右側 / B 左側。AI 估算兩張照片中網盆附近的幼苗像素占全圖比例，取平均。兩張合計不足 10 像素留白。光線與構圖影響大，僅供低信心參考。點圖查看照片。';
     }
     paintTrend();
     let pairedDays=0;
@@ -197,7 +282,9 @@
       byId('trendInfo').textContent='分析分組照片 '+(index+1)+' / '+jobs.length;
       const both=sets.every(s=>s.length===views);
       try{
-        if(both)row.ai=await window.measurePair(sets,views);
+        if(archiveMode){
+          if(!row.historic)row.note='一般植株分析與幼苗指標不同，請至農民曆查閱。';
+        }else if(both)row.ai=await window.measurePair(sets,views);
         else {
           const i=sets[0].length?0:1;
           try{row.ai[i]=(await window.measurePair([sets[i]],views))[0];}
@@ -219,12 +306,23 @@
     endInput.value=day>endInput.max?endInput.max:day;
     byId('trendBatch').value=String(batch||3);
     byId('trendViews').value=String([2,1,4].find(n=>['A','B'].some(g=>paired.has([batch,day,n,g].join('/'))))||2);
-    trend.showModal();trend.scrollTop=0;drawTrend();
+    if(batch===2)byId('trendSpan').value='30';
+    trend.showModal();trend.scrollTop=0;return drawTrend();
   }
+  byId('lettuceTrend').onclick=()=>openTrend(2,'2026-12-26');
+  byId('localAnalysis').onclick=()=>{
+    trend.close();
+    if(dialog.open)dialog.close();
+    byId('phoneHome').click();
+    document.body.classList.add('analysisOnly');
+    byId('singlePlant').open=true;
+    byId('singlePlant').scrollIntoView({block:'start'});
+  };
   byId('openTrend').onclick=()=>openTrend(3,taipei.format(new Date()));
   byId('compareTrend').onclick=()=>openTrend(batchOf(selected.toYmd()),selected.toYmd());
   byId('trendBatch').onchange=()=>{
     const batch=+byId('trendBatch').value;
+    if(batch===2)byId('trendSpan').value='30';
     const latest=[...paired.keys()].map(k=>k.split('/')).filter(p=>+p[0]===batch).sort((a,b)=>b[1].localeCompare(a[1]))[0];
     endInput.value=latest?.[1]||[null,'2026-11-23','2026-12-26',taipei.format(new Date())][batch];
     byId('trendViews').value=latest?.[2]||'2';
@@ -236,8 +334,9 @@
   window.addEventListener('resize',()=>{if(trend.open)paintTrend();});
   byId('trendCsv').onclick=()=>{
     const csv=['日期,批次,每組張數,A覆蓋率%,A綠色比%,A偏黃比%,B覆蓋率%,B綠色比%,B偏黃比%,A補光小時,B補光小時,可核對小時,A補光秒,B補光秒,可核對秒'];
+    if(archiveMode)csv[0]=csv[0].replaceAll('覆蓋率','可見幼苗占比');
     for(const r of trendData)csv.push([r.day,byId('trendBatch').value,byId('trendViews').value,
-      ...r.ai.flatMap(a=>Object.keys(fields).map(f=>a?(a[f]*100).toFixed(2):'')),
+      ...r.ai.flatMap(a=>Object.keys(fields).map(f=>a?.[f]!=null?(a[f]*100).toFixed(archiveMode?3:2):'')),
       ...['a','b','tracked'].map(k=>r.light?(r.light[k]/3600).toFixed(4):''),r.light?.a,r.light?.b,r.light?.tracked].join(','));
     const a=document.createElement('a');
     a.href=URL.createObjectURL(new Blob(['\ufeff'+csv.join('\r\n')],{type:'text/csv;charset=utf-8'}));
@@ -472,7 +571,7 @@
     byId('batchTwo').setAttribute('aria-pressed',String(batch===2));
     const prior = [...photos.keys()].filter(date => date < key && batchOf(date) === batch &&
       publicDay(date).length >= required).sort().pop();
-    const observation = window.dailyPlantReport(key, overhead(key)?[]:publicDay(key), prior, publicDay(prior),required);
+    const observation = window.dailyPlantReport(key, overhead(key)||(batch===2&&archive[key])?[]:publicDay(key), prior, publicDay(prior),required);
     window.cropContextReport(key,batch,observation);
     strip.classList.toggle('paired',batch===1||overhead(key));
     strip.replaceChildren();
@@ -501,6 +600,13 @@
         if (!key) continue;
         if (!published.has(key)) published.set(key,[]);
         published.get(key).push('/'+file);
+      }
+      for(const day of Object.keys(archive)){
+        for(const [i,g] of ['A','B'].entries()){
+          const urls=[1,2].map(n=>'/garden-'+day+'-'+(i*2+n)+'.jpg');
+          const id=[2,day,2,g].join('/');
+          if(!paired.has(id)&&urls.every(url=>published.get(day)?.includes(url)))paired.set(id,{taken:0,urls});
+        }
       }
       combinePhotos();
     } catch {
@@ -607,7 +713,7 @@
   refreshToday();
   updateHome();
   loadSeeds();
-  loadAlbum();
+  const albumReady=loadAlbum();
   setInterval(refreshToday,30000);
   document.addEventListener('visibilitychange',refreshToday);
 })();
