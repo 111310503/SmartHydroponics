@@ -301,10 +301,65 @@ async function nursery(request,env) {
     .bind(day,sown,sprouts,stage).run();
   return Response.json({day,sown,sprouts,stage});
 }
+const memoHeaders={'Cache-Control':'private, no-store','Vary':'Authorization'};
+async function memos(request,env,url){
+  const reply=(data,status=200)=>Response.json(data,{status,headers:memoHeaders});
+  const fail=(message,status=400)=>reply({error:message},status);
+  if(!await authorize(request,env.OPERATOR_CODE_HASH))return fail('回報代碼不正確',401);
+  const db=env.DB;
+  const validDay=d=>typeof d==='string'&&/^20\d\d-\d\d-\d\d$/.test(d)&&
+    Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
+  const validId=id=>typeof id==='string'&&/^[0-9a-f-]{36}$/.test(id);
+  if(request.method==='GET'){
+    const id=url.searchParams.get('photo');
+    if(id){
+      if(!validId(id))return fail('照片識別碼錯誤');
+      const row=await db.prepare('SELECT photo FROM team_memos WHERE id=? AND deleted=0').bind(id).first();
+      const obj=row?.photo&&await env.BUCKET.get('memo/'+row.photo);
+      if(!obj)return fail('找不到照片',404);
+      return new Response(obj.body,{headers:{...memoHeaders,'Content-Type':'image/jpeg','X-Content-Type-Options':'nosniff'}});
+    }
+    const day=url.searchParams.get('day');
+    if(!validDay(day))return fail('請確認日期');
+    const {results}=await db.prepare('SELECT id,day,author,body,revision,updated,photo IS NOT NULL AS image FROM team_memos WHERE day=? AND deleted=0 ORDER BY updated DESC').bind(day).all();
+    const dates=await db.prepare('SELECT DISTINCT day FROM team_memos WHERE deleted=0 ORDER BY day DESC').all();
+    return reply({rows:results,days:dates.results.map(r=>r.day)});
+  }
+  if(request.method!=='POST')return fail('不支援的操作',405);
+  if(Number(request.headers.get('Content-Length'))>2000000)return fail('照片過大',413);
+  const data=await request.json().catch(()=>null);
+  if(!data||!validDay(data.day)||!validId(data.id)||!Number.isSafeInteger(data.revision)||data.revision<0)return fail('備忘錄資料格式錯誤');
+  const {day,id,revision,photo}=data, remove=data.remove===true;
+  const old=await db.prepare('SELECT day,revision,photo,deleted FROM team_memos WHERE id=?').bind(id).first();
+  const conflict=()=>fail('這則備忘錄已變更，請先複製內容再重新整理。',409);
+  if(old?(old.deleted||day!==old.day||revision!==old.revision):revision!==0||remove)return conflict();
+  const author=remove?'':typeof data.author==='string'?data.author.trim():'';
+  const body=remove?'':typeof data.body==='string'?data.body.trim():'';
+  if(!remove&&(!author||author.length>40||!body||body.length>1000))return fail('請填寫姓名和備忘內容（最多 1000 字）');
+  let key=remove||photo===null?null:old?.photo||null;
+  if(!remove&&photo!==undefined&&photo!==null){
+    if(typeof photo!=='string'||photo.length>1800000)return fail('請使用較小的照片');
+    let raw;
+    try{raw=atob(photo);}catch{return fail('照片格式錯誤');}
+    if(!raw.startsWith('\xff\xd8\xff')||!raw.endsWith('\xff\xd9'))return fail('照片格式錯誤');
+    key=crypto.randomUUID();
+    await env.BUCKET.put('memo/'+key,Uint8Array.from(raw,c=>c.charCodeAt(0)));
+  }
+  const now=new Date().toISOString();
+  const result=old?await db.prepare('UPDATE team_memos SET author=?,body=?,photo=?,updated=?,deleted=?,revision=revision+1 WHERE id=? AND revision=? AND deleted=0')
+    .bind(author,body,key,now,+remove,id,revision).run():
+    await db.prepare('INSERT OR IGNORE INTO team_memos(id,day,author,body,photo,updated) VALUES(?,?,?,?,?,?)')
+    .bind(id,day,author,body,key,now).run();
+  const changed=result.meta.changes===1;
+  const obsolete=changed?old?.photo:key;
+  if(obsolete&&key!==old?.photo)await env.BUCKET.delete('memo/'+obsolete).catch(()=>{});
+  return changed?reply({id,revision:revision+1}):conflict();
+}
 export default {
   async fetch(request,env) {
     const url = new URL(request.url);
     const path = url.pathname;
+    if(path==='/api/memos')return memos(request,env,url).catch(()=>error('團隊備忘錄暫時無法使用',503));
     if(path==='/api/light-hours'&&request.method==='GET')return lightHours(env.DB);
     if (path==='/api/light-plan'&&['GET','POST'].includes(request.method))return lightPlan(request,env);
     if (path==='/api/strips'&&['GET','POST'].includes(request.method))return strips(request,env,false);

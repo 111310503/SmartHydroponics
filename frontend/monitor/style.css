@@ -450,3 +450,20 @@ h2{font-size:18px}
 #memoDelete{color:#a3322c;background:#fff2ef}
 #memoStatus{min-height:24px;margin:6px 0;color:#075851;font-size:14px}
 #memoList button{display:block;width:100%;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:6px;background:#eaf5ef;color:#184c42}
+
+#memoDialog [hidden]{display:none!important}
+#memoModes{display:grid;grid-template-columns:1fr 1fr;background:#edf5ef;border-radius:12px;padding:4px;margin-bottom:12px}
+#memoModes button{background:transparent;color:#38625b}
+#memoModes [aria-pressed=true],#teamSubmit,#teamUnlock{background:#075851;color:white}
+#teamPane :is(input,textarea,select){display:block;width:100%;min-width:0;box-sizing:border-box;font-size:16px;border:1px solid #bcd5cd;border-radius:10px;padding:10px;margin:6px 0}
+#teamPane button{flex-shrink:0}
+#teamPane label{display:block;margin:12px 0;font-size:15px;font-weight:600}
+#teamPane p,#teamStatus{font-size:14px;line-height:1.6;color:#42645b;white-space:pre-wrap;overflow-wrap:anywhere}
+#teamRows article{padding:13px;background:#f0f8f3;border-radius:14px;margin:10px 0;overflow-wrap:anywhere}
+#teamRows .memoTarget{outline:2px solid teal}
+#teamRows button{margin-right:8px}
+#teamPane img{display:block;width:100%;object-fit:contain;max-height:52dvh;border-radius:10px;margin:10px 0}
+#teamPane .memoUpload{border:1px dashed #799f93;border-radius:10px;padding:10px;background:#f6fbf8}
+#teamPane #teamFile{border:0;padding:4px;font-size:14px}
+#teamStatus{position:sticky;bottom:0;background:white;padding:8px 0;font-weight:600}
+#teamSubmit{flex:1}

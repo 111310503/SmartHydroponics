@@ -132,12 +132,30 @@
 </main>
 <dialog id="memoDialog" aria-labelledby="memoTitle">
   <div class="photoBar"><h2 id="memoTitle">備忘錄</h2><button id="memoClose" aria-label="關閉備忘錄">×</button></div>
+  <div id="memoModes"><button id="sharedTab" aria-pressed="true">團隊同步</button><button id="privateTab" aria-pressed="false">本機筆記</button></div>
+  <section id="teamPane">
+    <p>持有回報代碼的組員可查看、修改及刪除。每日午夜整理至 Notion 工作日誌，附上需代碼的照片連結。</p>
+    <div id="memoLogin" class="memoActions"><input id="teamCode" type="password" placeholder="回報代碼" aria-label="回報代碼" autocomplete="off"><button id="teamUnlock">開啟</button></div>
+    <div id="memoTeam" hidden>
+      <div class="memoActions"><input id="teamDay" type="date" aria-label="團隊備忘日期"><button id="teamReload">更新</button><button id="teamLock">鎖定</button></div>
+      <select id="teamDays" aria-label="有紀錄的日期"></select>
+      <div id="teamRows"></div>
+      <h3 id="teamHeading">新增備忘錄</h3>
+      <label>填寫人姓名<input id="teamName" maxlength="40" required placeholder="請輸入姓名"></label>
+      <label>備忘內容<textarea id="teamBody" rows="4" maxlength="1000" required placeholder="記下觀察、操作或待辦事項…"></textarea></label>
+      <label class="memoUpload">＋ 上傳圖片（選填，每則 1 張）<input id="teamFile" type="file" accept="image/*"></label>
+      <img id="teamPreview" hidden alt="備忘錄照片預覽"><button id="clearTeamImage" hidden>移除圖片</button>
+      <div class="memoActions"><button id="teamSubmit">儲存並同步</button><button id="teamNew">取消</button></div>
+    </div>
+    <div role="status" id="teamStatus"></div>
+  </section>
+  <section id="localPane" hidden>
   <div class="memoActions"><input id="memoDate" type="date" aria-label="備忘日期"><button id="memoToday">今天</button></div>
   <textarea id="memoText" aria-label="備忘內容" rows="6" placeholder="記下今天的生長觀察、換水時間或待辦事項…"></textarea>
   <div class="memoActions"><button id="memoSave">儲存備忘錄</button><button id="memoDelete" hidden>刪除</button></div>
   <div id="memoStatus" role="status"></div>
   <small>每天一則，僅存在此瀏覽器。清除網站資料會移除所有備忘錄。</small>
-  <h3>我的備忘錄</h3><div id="memoList"></div>
+  <h3>我的備忘錄</h3><button id="shareLocal">帶入團隊備忘錄</button><div id="memoList"></div></section>
 </dialog>
 <dialog id="trendDialog" aria-labelledby="trendTitle">
   <div class="photoBar"><h2 id="trendTitle">AI 分析與生長曲線</h2><button type="button" id="trendClose" aria-label="關閉生長曲線">×</button></div>

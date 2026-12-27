@@ -297,14 +297,150 @@ el('phoneToday').onclick = () => el('calendarOpen').click();
       status.textContent=remove?'已刪除':'已儲存在此裝置';
     }catch{status.textContent='儲存失敗，請先複製文字並檢查裝置空間。';}
   }
-  el('phoneMemo').onclick=()=>{selectDay(today());dialog.showModal();};
   date.onchange=()=>selectDay(date.value);
   el('memoToday').onclick=()=>selectDay(today());
   note.oninput=()=>{update();status.textContent=note.value===saved?'':'尚未儲存';};
   el('memoSave').onclick=()=>write(false);
   el('memoDelete').onclick=()=>write(true);
-  el('memoClose').onclick=()=>{if(discard())dialog.close();};
-  dialog.oncancel=e=>{if(!discard())e.preventDefault();};
+  const $=el, message=$('teamStatus'), dayInput=$('teamDay'), name=$('teamName'), body=$('teamBody');
+  const picker=$('teamFile'), preview=$('teamPreview'), rows=$('teamRows');
+  let code='', selected='', editing=null, draftId='', imported='', pending=false, local=false, serial=0, photoChange;
+  const link=/^#memo=(20\d\d-\d\d-\d\d)(?:\/([a-f0-9-]{36}))?$/.exec(location.hash);
+  let wanted=link?.[2];
+  const urls=[];
+  function objectUrl(file){const url=URL.createObjectURL(file);urls.push(url);return url;}
+  function clearRows(){
+    rows.replaceChildren();
+    while(urls.length)URL.revokeObjectURL(urls.pop());
+  }
+  const dirty=()=>body.value!==(editing?.body||'')||name.value!==(editing?.author||'')||photoChange!==undefined;
+  const leave=()=>!pending&&(local?discard():!dirty()||confirm('尚未同步，確定放棄變更？'));
+  function edit(row=null,src=''){
+    editing=row;draftId=row?.id||crypto.randomUUID?.()||'';
+    name.value=row?.author||'';body.value=row?.body||'';
+    photoChange=undefined;picker.value='';
+    preview.hidden=$('clearTeamImage').hidden=!row?.image;
+    if(src)preview.src=src;else preview.removeAttribute('src');
+    $('teamHeading').textContent=row?'編輯備忘錄':'新增備忘錄';
+  }
+  function mode(isLocal){
+    local=isLocal;
+    $('teamPane').hidden=local;$('localPane').hidden=!local;
+    $('sharedTab').setAttribute('aria-pressed',String(!local));
+    $('privateTab').setAttribute('aria-pressed',String(local));
+    if(local){selectDay(selected||today());}
+    dialog.scrollTop=0;
+  }
+  async function api(path='',data){
+    const res=await fetch('/api/memos'+path,{method:data?'POST':'GET',cache:'no-store',
+      headers:{Authorization:'Bearer '+code,...(data?{'Content-Type':'application/json'}:{})},
+      body:data?JSON.stringify(data):undefined});
+    if(!res.ok)throw Error((await res.json()).error||'同步失敗');
+    return path.startsWith('?photo=')?res.blob():res.json();
+  }
+  async function task(fn){
+    if(pending)return;
+    pending=true;$('memoTeam').inert=true;message.textContent='同步中…';
+    try{await fn();}catch(e){message.textContent=e instanceof TypeError?'連線中斷，請確認紀錄後再試。':e.message;}
+    finally{pending=false;$('memoTeam').inert=false;}
+  }
+  function action(label,handler){
+    const b=document.createElement('button');b.textContent=label;b.onclick=handler;return b;
+  }
+  let snapshot='';
+  async function loadDay(d,existing){
+
+    const data=existing||await api('?day='+encodeURIComponent(d));
+    snapshot=JSON.stringify(data);
+    ++serial;
+    selected=dayInput.value=d;clearRows();edit();
+    $('memoLogin').hidden=true;$('memoTeam').hidden=false;$('teamCode').value='';
+    $('teamDays').replaceChildren(new Option('選擇有紀錄的日期',''),...data.days.map(x=>new Option(x,x)));
+    for(const r of data.rows){
+      const card=document.createElement('article'),title=document.createElement('strong'),text=document.createElement('p');
+      title.textContent=r.author+' · '+new Date(r.updated).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'});
+      text.textContent=r.body;card.append(title,text);
+      let src='';
+      if(r.image){
+        const img=new Image();img.alt='讀取圖片中';card.append(img);
+        const version=serial;
+        api('?photo='+r.id).then(blob=>{
+          if(version!==serial)return;
+          src=img.src=objectUrl(blob);img.alt='備忘錄照片';
+          if(editing?.id===r.id&&photoChange===undefined)preview.src=src;
+        }).catch(()=>{img.alt='照片載入失敗，請按更新';});
+      }
+      card.append(action('編輯',()=>{if(leave()){edit(r,src);name.focus();}}),
+        action('刪除',()=>{if(leave()&&confirm('刪除這則團隊備忘錄與附圖？'))task(async()=>{
+          await api('',{id:r.id,day:d,revision:r.revision,remove:true});edit();await loadDay(d);
+        });}));
+      rows.append(card);
+      if(wanted===r.id){card.className='memoTarget';card.scrollIntoView({block:'center'});wanted='';}
+    }
+    message.textContent=data.rows.length?'已同步 '+data.rows.length+' 則':'這天還沒有團隊備忘錄。';
+    if(imported){body.value=imported;imported='';message.textContent='已帶入本機內容，填妥姓名後按儲存才會同步。';}
+  }
+  function change(d){
+    dayInput.value=selected;$('teamDays').value='';
+    if(d&&leave())task(()=>loadDay(d));
+  }
+  $('teamReload').onclick=()=>change(selected);
+  dayInput.onchange=()=>change(dayInput.value);
+  $('teamDays').onchange=()=>change($('teamDays').value);
+  $('teamUnlock').onclick=()=>task(async()=>{
+    code=$('teamCode').value.trim();
+    if(!code)throw Error('請輸入回報代碼');
+    await loadDay(selected);
+  });
+  $('teamCode').onkeydown=e=>{if(e.key==='Enter')$('teamUnlock').click();};
+  function lock(){
+    ++serial;snapshot=code=imported='';$('teamCode').value='';$('teamDays').replaceChildren();
+    clearRows();edit();$('memoLogin').hidden=false;$('memoTeam').hidden=true;message.textContent='';
+  }
+  $('teamLock').onclick=()=>{if(leave())lock();};
+  $('teamNew').onclick=()=>{if(leave())edit();};
+  $('clearTeamImage').onclick=()=>{picker.value='';photoChange=null;preview.hidden=$('clearTeamImage').hidden=true;preview.removeAttribute('src');};
+  picker.onchange=()=>task(async()=>{
+    const file=picker.files[0];
+    if(!file){message.textContent='';return;}
+    if(file.size>15000000)throw Error('請選擇 15 MB 以內的照片');
+    const img=new Image();img.src=objectUrl(file);
+    try{await img.decode();}catch{throw Error('無法讀取，請改用 JPG 或 PNG');}
+    const canvas=document.createElement('canvas'),scale=Math.min(1,1280/Math.max(img.width,img.height));
+    canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));
+    canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+    const result=canvas.toDataURL('image/jpeg',.82).split(',')[1];
+    if(!result||result.length>1800000)throw Error('圖片太大，請選擇其他照片');
+    preview.src=img.src;preview.hidden=$('clearTeamImage').hidden=false;photoChange=result;
+    message.textContent='圖片已選取，儲存後上傳。';
+  });
+  $('teamSubmit').onclick=()=>task(async()=>{
+    if(!name.value.trim()||!body.value.trim())throw Error('請輸入姓名和備忘內容');
+    await api('',{id:draftId,revision:editing?.revision||0,day:selected,author:name.value,body:body.value,photo:photoChange});
+    edit();await loadDay(selected);dialog.scrollTop=0;
+    message.textContent='已同步至團隊，午夜整理到 Notion。';
+  });
+  $('privateTab').onclick=()=>{if(!local&&leave()){lock();mode(true);}};
+  $('sharedTab').onclick=()=>{if(local&&leave())mode(false);};
+  $('shareLocal').onclick=()=>{
+    if(!note.value.trim()||note.value!==saved){status.textContent='請先儲存本機筆記';return;}
+    selected=day;imported=saved;mode(false);message.textContent='輸入代碼後可確認內容再分享。';
+  };
+  $('phoneMemo').onclick=()=>{selected=link?.[1]||today();mode(false);dialog.showModal();};
+  $('memoClose').onclick=()=>{if(leave())dialog.close();};
+  dialog.oncancel=e=>{if(!leave())e.preventDefault();};
+  dialog.addEventListener('close',()=>{lock();note.value=saved='';list.replaceChildren();day='';});
+  async function refreshMemos(){
+    if(document.hidden||!dialog.open||local||pending||!code||$('memoTeam').hidden||editing||dirty())return;
+    const version=serial,d=selected;
+    try{
+      const data=await api('?day='+d);
+      if(version===serial&&!pending&&!editing&&!dirty()&&JSON.stringify(data)!==snapshot)await loadDay(d,data);
+    }catch{if(version===serial)message.textContent='自動同步失敗，請按更新';}
+  }
+  setInterval(refreshMemos,30000);
+  document.addEventListener('visibilitychange',refreshMemos);
+  if(link)$('phoneMemo').click();
 })();
 refresh();
 setInterval(refresh,15000);
