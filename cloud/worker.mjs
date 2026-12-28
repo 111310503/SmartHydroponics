@@ -305,7 +305,12 @@ const memoHeaders={'Cache-Control':'private, no-store','Vary':'Authorization'};
 async function memos(request,env,url){
   const reply=(data,status=200)=>Response.json(data,{status,headers:memoHeaders});
   const fail=(message,status=400)=>reply({error:message},status);
-  if(!await authorize(request,env.OPERATOR_CODE_HASH))return fail('回報代碼不正確',401);
+  const board=url.pathname==='/api/board';
+  const table=board?'board_posts':'team_memos';
+  const token=request.headers.get('X-Board-Key')||'';
+  const owner=board&&/^[0-9a-f-]{36}$/.test(token)?
+    Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token))),v=>v.toString(16).padStart(2,'0')).join(''):'';
+  if(!board&&!await authorize(request,env.OPERATOR_CODE_HASH))return fail('回報代碼不正確',401);
   const db=env.DB;
   const validDay=d=>typeof d==='string'&&/^20\d\d-\d\d-\d\d$/.test(d)&&
     Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
@@ -314,15 +319,16 @@ async function memos(request,env,url){
     const id=url.searchParams.get('photo');
     if(id){
       if(!validId(id))return fail('照片識別碼錯誤');
-      const row=await db.prepare('SELECT photo FROM team_memos WHERE id=? AND deleted=0').bind(id).first();
+      const row=await db.prepare('SELECT photo,revision FROM '+table+' WHERE id=? AND deleted=0').bind(id).first();
+      if(board&&url.searchParams.has('v')&&String(row?.revision)!==url.searchParams.get('v'))return fail('照片版本已變更',404);
       const obj=row?.photo&&await env.BUCKET.get('memo/'+row.photo);
       if(!obj)return fail('找不到照片',404);
       return new Response(obj.body,{headers:{...memoHeaders,'Content-Type':'image/jpeg','X-Content-Type-Options':'nosniff'}});
     }
     const day=url.searchParams.get('day');
     if(!validDay(day))return fail('請確認日期');
-    const {results}=await db.prepare('SELECT id,day,author,body,revision,updated,photo IS NOT NULL AS image FROM team_memos WHERE day=? AND deleted=0 ORDER BY updated DESC').bind(day).all();
-    const dates=await db.prepare('SELECT DISTINCT day FROM team_memos WHERE deleted=0 ORDER BY day DESC').all();
+    const {results}=await db.prepare('SELECT id,day,author,body,revision,updated,photo IS NOT NULL AS image'+(board?',owner=? AS mine':'')+' FROM '+table+' WHERE day=? AND deleted=0 ORDER BY updated DESC').bind(...(board?[owner,day]:[day])).all();
+    const dates=await db.prepare('SELECT DISTINCT day FROM '+table+' WHERE deleted=0 ORDER BY day DESC').all();
     return reply({rows:results,days:dates.results.map(r=>r.day)});
   }
   if(request.method!=='POST')return fail('不支援的操作',405);
@@ -330,7 +336,15 @@ async function memos(request,env,url){
   const data=await request.json().catch(()=>null);
   if(!data||!validDay(data.day)||!validId(data.id)||!Number.isSafeInteger(data.revision)||data.revision<0)return fail('備忘錄資料格式錯誤');
   const {day,id,revision,photo}=data, remove=data.remove===true;
-  const old=await db.prepare('SELECT day,revision,photo,deleted FROM team_memos WHERE id=?').bind(id).first();
+  if(board&&(!owner||!request.headers.get('Content-Type')?.startsWith('application/json')))return fail('請使用留言板發文',403);
+  const old=await db.prepare('SELECT day,revision,photo,deleted'+(board?',owner':'')+' FROM '+table+' WHERE id=?').bind(id).first();
+  if(board&&old&&old.owner!==owner)return fail('僅原發文瀏覽器可以修改或刪除',403);
+  if(board&&!old){
+    const today=new Date(Date.now()+28800000).toISOString().slice(0,10);
+    if(day>today||day<'2026-12-27')return fail('請選擇有效的留言日期');
+    const quota=await db.prepare('SELECT COUNT(*) AS n FROM board_posts WHERE updated>=?').bind(new Date(Date.now()-60000).toISOString()).first();
+    if(quota.n>=30)return fail('留言過於頻繁，請稍後再試',429);
+  }
   const conflict=()=>fail('這則備忘錄已變更，請先複製內容再重新整理。',409);
   if(old?(old.deleted||day!==old.day||revision!==old.revision):revision!==0||remove)return conflict();
   const author=remove?'':typeof data.author==='string'?data.author.trim():'';
@@ -346,8 +360,10 @@ async function memos(request,env,url){
     await env.BUCKET.put('memo/'+key,Uint8Array.from(raw,c=>c.charCodeAt(0)));
   }
   const now=new Date().toISOString();
-  const result=old?await db.prepare('UPDATE team_memos SET author=?,body=?,photo=?,updated=?,deleted=?,revision=revision+1 WHERE id=? AND revision=? AND deleted=0')
+  const result=old?await db.prepare('UPDATE '+table+' SET author=?,body=?,photo=?,updated=?,deleted=?,revision=revision+1 WHERE id=? AND revision=? AND deleted=0')
     .bind(author,body,key,now,+remove,id,revision).run():
+    board?await db.prepare('INSERT OR IGNORE INTO board_posts(id,day,author,body,photo,updated,owner) VALUES(?,?,?,?,?,?,?)')
+    .bind(id,day,author,body,key,now,owner).run():
     await db.prepare('INSERT OR IGNORE INTO team_memos(id,day,author,body,photo,updated) VALUES(?,?,?,?,?,?)')
     .bind(id,day,author,body,key,now).run();
   const changed=result.meta.changes===1;
@@ -359,7 +375,7 @@ export default {
   async fetch(request,env) {
     const url = new URL(request.url);
     const path = url.pathname;
-    if(path==='/api/memos')return memos(request,env,url).catch(()=>error('團隊備忘錄暫時無法使用',503));
+    if(path==='/api/memos'||path==='/api/board')return memos(request,env,url).catch(()=>error('留言服務暫時無法使用',503));
     if(path==='/api/light-hours'&&request.method==='GET')return lightHours(env.DB);
     if (path==='/api/light-plan'&&['GET','POST'].includes(request.method))return lightPlan(request,env);
     if (path==='/api/strips'&&['GET','POST'].includes(request.method))return strips(request,env,false);

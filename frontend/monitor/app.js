@@ -304,7 +304,16 @@ el('phoneToday').onclick = () => el('calendarOpen').click();
   el('memoDelete').onclick=()=>write(true);
   const $=el, message=$('teamStatus'), dayInput=$('teamDay'), name=$('teamName'), body=$('teamBody');
   const picker=$('teamFile'), preview=$('teamPreview'), rows=$('teamRows');
-  let code='', selected='', editing=null, draftId='', imported='', pending=false, local=false, serial=0, photoChange;
+  let deviceKey='';
+  function boardKey(){
+    if(!deviceKey){
+      try{deviceKey=localStorage.getItem('hydro.board.key')||crypto.randomUUID();
+        localStorage.setItem('hydro.board.key',deviceKey);
+      }catch{deviceKey=crypto.randomUUID();}
+    }
+    return deviceKey;
+  }
+  let selected='', editing=null, draftId='', imported='', pending=false, local=false, serial=0, photoChange;
   const link=/^#memo=(20\d\d-\d\d-\d\d)(?:\/([a-f0-9-]{36}))?$/.exec(location.hash);
   let wanted=link?.[2];
   const urls=[];
@@ -321,7 +330,7 @@ el('phoneToday').onclick = () => el('calendarOpen').click();
     photoChange=undefined;picker.value='';
     preview.hidden=$('clearTeamImage').hidden=!row?.image;
     if(src)preview.src=src;else preview.removeAttribute('src');
-    $('teamHeading').textContent=row?'編輯備忘錄':'新增備忘錄';
+    $('teamHeading').textContent=row?'編輯留言':'新增留言';
   }
   function mode(isLocal){
     local=isLocal;
@@ -329,11 +338,16 @@ el('phoneToday').onclick = () => el('calendarOpen').click();
     $('sharedTab').setAttribute('aria-pressed',String(!local));
     $('privateTab').setAttribute('aria-pressed',String(local));
     if(local){selectDay(selected||today());}
+    else{
+      edit();dayInput.value=selected;
+      dayInput.max=today();dayInput.min='2026-12-27';
+      task(()=>loadDay(selected));
+    }
     dialog.scrollTop=0;
   }
   async function api(path='',data){
-    const res=await fetch('/api/memos'+path,{method:data?'POST':'GET',cache:'no-store',
-      headers:{Authorization:'Bearer '+code,...(data?{'Content-Type':'application/json'}:{})},
+    const res=await fetch('/api/board'+path,{method:data?'POST':'GET',cache:'no-store',
+      headers:{'X-Board-Key':boardKey(),...(data?{'Content-Type':'application/json'}:{})},
       body:data?JSON.stringify(data):undefined});
     if(!res.ok)throw Error((await res.json()).error||'同步失敗');
     return path.startsWith('?photo=')?res.blob():res.json();
@@ -354,7 +368,7 @@ el('phoneToday').onclick = () => el('calendarOpen').click();
     snapshot=JSON.stringify(data);
     ++serial;
     selected=dayInput.value=d;clearRows();edit();
-    $('memoLogin').hidden=true;$('memoTeam').hidden=false;$('teamCode').value='';
+    $('teamSubmit').textContent='公開送出';
     $('teamDays').replaceChildren(new Option('選擇有紀錄的日期',''),...data.days.map(x=>new Option(x,x)));
     for(const r of data.rows){
       const card=document.createElement('article'),title=document.createElement('strong'),text=document.createElement('p');
@@ -366,19 +380,19 @@ el('phoneToday').onclick = () => el('calendarOpen').click();
         const version=serial;
         api('?photo='+r.id).then(blob=>{
           if(version!==serial)return;
-          src=img.src=objectUrl(blob);img.alt='備忘錄照片';
+          src=img.src=objectUrl(blob);img.alt='留言照片';
           if(editing?.id===r.id&&photoChange===undefined)preview.src=src;
         }).catch(()=>{img.alt='照片載入失敗，請按更新';});
       }
-      card.append(action('編輯',()=>{if(leave()){edit(r,src);name.focus();}}),
-        action('刪除',()=>{if(leave()&&confirm('刪除這則團隊備忘錄與附圖？'))task(async()=>{
+      if(r.mine)card.append(action('編輯',()=>{if(leave()){edit(r,src);name.focus();}}),
+        action('刪除',()=>{if(leave()&&confirm('刪除這則留言與附圖？'))task(async()=>{
           await api('',{id:r.id,day:d,revision:r.revision,remove:true});edit();await loadDay(d);
         });}));
       rows.append(card);
       if(wanted===r.id){card.className='memoTarget';card.scrollIntoView({block:'center'});wanted='';}
     }
-    message.textContent=data.rows.length?'已同步 '+data.rows.length+' 則':'這天還沒有團隊備忘錄。';
-    if(imported){body.value=imported;imported='';message.textContent='已帶入本機內容，填妥姓名後按儲存才會同步。';}
+    message.textContent=data.rows.length?'已同步 '+data.rows.length+' 則':'這天還沒有留言。';
+    if(imported){body.value=imported;imported='';message.textContent='已帶入本機內容，填妥姓名後按公開送出才會分享。';}
   }
   function change(d){
     dayInput.value=selected;$('teamDays').value='';
@@ -387,17 +401,10 @@ el('phoneToday').onclick = () => el('calendarOpen').click();
   $('teamReload').onclick=()=>change(selected);
   dayInput.onchange=()=>change(dayInput.value);
   $('teamDays').onchange=()=>change($('teamDays').value);
-  $('teamUnlock').onclick=()=>task(async()=>{
-    code=$('teamCode').value.trim();
-    if(!code)throw Error('請輸入回報代碼');
-    await loadDay(selected);
-  });
-  $('teamCode').onkeydown=e=>{if(e.key==='Enter')$('teamUnlock').click();};
   function lock(){
-    ++serial;snapshot=code=imported='';$('teamCode').value='';$('teamDays').replaceChildren();
-    clearRows();edit();$('memoLogin').hidden=false;$('memoTeam').hidden=true;message.textContent='';
+    ++serial;snapshot=imported='';$('teamDays').replaceChildren();
+    clearRows();edit();message.textContent='';
   }
-  $('teamLock').onclick=()=>{if(leave())lock();};
   $('teamNew').onclick=()=>{if(leave())edit();};
   $('clearTeamImage').onclick=()=>{picker.value='';photoChange=null;preview.hidden=$('clearTeamImage').hidden=true;preview.removeAttribute('src');};
   picker.onchange=()=>task(async()=>{
@@ -415,23 +422,23 @@ el('phoneToday').onclick = () => el('calendarOpen').click();
     message.textContent='圖片已選取，儲存後上傳。';
   });
   $('teamSubmit').onclick=()=>task(async()=>{
-    if(!name.value.trim()||!body.value.trim())throw Error('請輸入姓名和備忘內容');
+    if(!name.value.trim()||!body.value.trim())throw Error('請輸入姓名和留言內容');
     await api('',{id:draftId,revision:editing?.revision||0,day:selected,author:name.value,body:body.value,photo:photoChange});
     edit();await loadDay(selected);dialog.scrollTop=0;
-    message.textContent='已同步至團隊，午夜整理到 Notion。';
+    message.textContent='已公開留言，午夜整理到 Notion。';
   });
   $('privateTab').onclick=()=>{if(!local&&leave()){lock();mode(true);}};
   $('sharedTab').onclick=()=>{if(local&&leave())mode(false);};
   $('shareLocal').onclick=()=>{
     if(!note.value.trim()||note.value!==saved){status.textContent='請先儲存本機筆記';return;}
-    selected=day;imported=saved;mode(false);message.textContent='輸入代碼後可確認內容再分享。';
+    selected=day;imported=saved;mode(false);
   };
   $('phoneMemo').onclick=()=>{selected=link?.[1]||today();mode(false);dialog.showModal();};
   $('memoClose').onclick=()=>{if(leave())dialog.close();};
   dialog.oncancel=e=>{if(!leave())e.preventDefault();};
   dialog.addEventListener('close',()=>{lock();note.value=saved='';list.replaceChildren();day='';});
   async function refreshMemos(){
-    if(document.hidden||!dialog.open||local||pending||!code||$('memoTeam').hidden||editing||dirty())return;
+    if(document.hidden||!dialog.open||local||pending||editing||dirty())return;
     const version=serial,d=selected;
     try{
       const data=await api('?day='+d);
