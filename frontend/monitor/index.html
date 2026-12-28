@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#075851">
+<title>養成蔗｜環境與水質監控</title>
+<meta name="apple-mobile-web-app-title" content="養成蔗">
+<link rel="icon" type="image/svg+xml" href="/icon.svg?v=2">
+<link rel="apple-touch-icon" sizes="180x180" href="/icon-180.png">
+<link rel="manifest" href="/app.webmanifest">
+<link rel="stylesheet" href="/style.css">
+<script defer src="/plant.js"></script>
+<script defer src="/growth.js"></script>
+<script defer src="/app.js"></script>
+<script defer src="/lamp.js"></script>
+<script defer src="/lunar.js"></script>
+<script defer src="/calendar.js"></script>
+</head>
+<body>
+<header><nav>
+<a class="brand" href="/"><img src="/icon.svg?v=2" width="40" height="40" alt="">養成蔗</a>
+<button id="overview" aria-pressed="true">監控總覽</button>
+<button id="history" aria-pressed="false">歷史紀錄</button>
+<a id="mode" href="/tablet">平板模式</a>
+<a id="phoneMode" href="/mobile">手機版</a>
+<button id="phoneToday" aria-haspopup="dialog">今日農曆</button>
+<button id="full" hidden>全螢幕</button>
+</nav></header>
+<nav id="phoneBar" aria-label="手機功能">
+  <button id="phoneHome" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10L12 3L21 10V21H15V14H9V21H3Z"/></svg>監控</button>
+  <button id="phoneMemo" aria-haspopup="dialog" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3H19V16L14 21H5ZM14 21V16H19M9 8H15M9 12H14"/></svg>留言板</button>
+  <button id="phoneWater" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C10 6 4 11 4 15A8 8 0 0 0 20 15C20 11 14 6 12 2ZM9 15H15M12 12V18"/></svg>回報水質</button>
+  <button id="phoneAI" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15Q1 3 21 4Q21 23 8 19M3 22L15 10"/></svg>AI 與曲線</button>
+  <button id="phoneHistory" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5V10H8M3 10A9 9 0 1 1 4 17M12 7V13L16 15"/></svg>歷史</button>
+</nav>
+<main>
+<div id="notice" role="status"></div>
+<div id="dashboard">
+<section class="hero">
+<div class="eyebrow">SMART HYDROPONICS</div>
+<h1>環境與水質監控</h1>
+<div id="sync">連線中…</div>
+</section>
+<div class="workspace"><div class="sensors">
+<section id="seedHome">
+  <div class="seedHeadline"><span>第三批 · 小白菜</span><span id="seedAge"></span></div>
+  <h2 id="seedToday">今日育苗</h2>
+  <p id="seedLatest">育苗海綿 · 目標 30 株</p>
+  <div class="seedActions"><button id="quickShot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3Z"/><circle cx="12" cy="13" r="4"/></svg>拍俯視照</button><button id="quickSeed">查看紀錄</button></div>
+</section>
+<button id="calendarOpen" aria-haspopup="dialog">
+  <span class="dateTile"><small id="solarMonth"></small><b id="solarDay"></b></span>
+  <span class="calendarText"><b>農民曆</b><span id="todayLunar"></span><small id="todayTerm"></small></span>
+  <span class="viewMonth">月曆與照片</span>
+</button>
+<section class="towerPanel" aria-label="水培塔補光燈">
+  <div class="stripHead"><h2>雙塔補光燈</h2><span id="stripCount"></span></div>
+    <div class="lampModes">
+      <button id="demoLamp" aria-pressed="true">虛擬試燈</button>
+      <button id="realLamp" aria-pressed="false">實體控制</button>
+    </div>
+  <svg id="dualFrame" viewBox="0 0 420 246" aria-label="共用角鐵外框，正面左塔 A、右塔 B"></svg>
+  <div id="strips"></div>
+  <p id="lampStatus" role="status"></p>
+  <div class="planHead">每日補光排程 <small>臺灣時間</small></div>
+  <div id="planList"><button id="planA">A 組 · 讀取中</button><button id="planB">B 組 · 讀取中</button></div>
+  <button id="openCompare">比較 A、B 組生長狀況</button>
+  <button id="openTrend">AI 分析與生長曲線</button>
+</section>
+<div class="heading"><h2>環境感測</h2><span id="envTime">等待感測器回報</span></div>
+<div class="grid" id="environment"></div>
+<div class="heading"><div><h2>水質量測</h2><small>WSensor EZ9902 · <span id="waterTime">尚未回報</span></small></div>
+<button class="primary" id="add">＋ 回報水質</button></div>
+<div class="grid" id="water"></div>
+</div>
+<section class="analysis">
+<div class="heading"><h2>AI 分析與生長曲線</h2></div>
+<p>依日期對照 A、B 組的照片、影像分析與補光時數。</p>
+<button id="lettuceTrend">第二批唐山萵苣 · 查看曲線</button>
+<details id="singlePlant"><summary>單株四角度分析與本機紀錄</summary>
+<div class="heading"><h2>單株分析</h2><button id="clearPhoto" hidden>清除照片</button></div>
+<p>以同一株植物的正面為基準，從左前、右前、左後、右後各斜拍一張，四個角度皆必填。</p>
+<template id="angleTemplate">
+<label class="angle">
+<canvas hidden></canvas>
+<span><b></b><small></small></span>
+<input type="file" accept="image/jpeg,image/png,image/webp" required>
+</label>
+</template>
+<div id="today"></div>
+<small>可拍照或拖曳上傳 JPG、PNG、WebP，每張限 15 MB。</small>
+<div id="report" hidden>
+<button id="mask" aria-pressed="false">查看辨識範圍</button>
+<h3>四面平均</h3>
+<div class="results"><div>植株覆蓋率<b id="cover"></b></div><div>綠色占比<b id="green"></b></div><div>偏黃占比<b id="yellow"></b></div></div>
+<p id="summary"></p>
+<details id="past"><summary>加入前次四面照片比較</summary>
+<div id="previous"></div>
+<p id="comparison" role="status"></p>
+</details>
+</div>
+<small class="privacy">分析在本機完成。只有主動儲存的紀錄會保留在這個瀏覽器。</small>
+<details id="growth">
+<summary>生長紀錄 · 儲存與對照照片</summary>
+<p>可使用上方已選的照片，或另選相簿照片。另選照片只用來記錄，不會執行 AI 分析。</p>
+<label>拍攝日期<input id="shotDate" type="date" required></label>
+<label>塔號或觀察筆記<input id="shotNote" maxlength="160" placeholder="例如 A 塔，上層冒出新葉"></label>
+<label>另選同一天的照片（最多 4 張）<input type="file" id="albumPick" multiple accept="image/jpeg,image/png,image/webp"></label>
+<button type="button" id="saveShot">儲存在此裝置</button>
+<small>清除瀏覽器網站資料會刪除紀錄，請保留原檔。點照片可放大。</small>
+<p id="shotStatus" role="status"></p>
+<div id="timeline"></div>
+</details>
+<details><summary>如何判讀結果</summary>
+使用自然光和素色背景，固定拍攝高度與距離，讓整株入鏡。請自行確認四個角度，系統只能檢查照片是否重複。覆蓋率是植株占整張照片的面積。綠色與偏黃比例以各張辨識到的植株為分母。各項數值取四面平均，光線及構圖會影響結果，無法判定病因或實際重量。
+<br>隨機森林模型使用 <a href="https://github.com/ai-agriculture-circuits-and-systems/vegann_multicrop_presence_segmentation" target="_blank" rel="noopener">VegAnn 農作物影像資料集</a> 訓練（CC BY 4.0）。</details></details>
+</section>
+</div>
+<section class="panel">
+<div class="heading"><div><h2>環境趨勢</h2><small>近 24 小時 · 每 5 分鐘平均</small></div>
+<select id="metric" aria-label="趨勢指標"><option value="temperature">氣溫 °C</option><option value="humidity">相對溼度 %</option><option value="light_raw">光線 ADC</option></select></div>
+<canvas id="chart" role="img" aria-label="環境趨勢圖"></canvas>
+</section>
+</div>
+<section id="records" hidden>
+<div class="heading"><h1>歷史紀錄</h1><a id="export" class="primary">匯出全部 CSV</a></div>
+<select id="kind" aria-label="紀錄類型"><option value="environment">環境感測</option><option value="water">水質量測</option></select>　<small>最新 100 筆</small>
+<div class="panel scroll"><table><thead></thead><tbody></tbody></table></div>
+</section>
+</main>
+<dialog id="memoDialog" aria-labelledby="memoTitle">
+  <div class="photoBar"><h2 id="memoTitle">留言板</h2><button id="memoClose" aria-label="關閉留言板">×</button></div>
+  <div id="memoModes"><button id="sharedTab" aria-pressed="true">公開留言</button><button id="privateTab" aria-pressed="false">本機筆記</button></div>
+  <section id="teamPane">
+    <p>姓名、留言與照片會公開給所有訪客，並整理到 Notion 工作日誌。請勿張貼私人資料。僅原發文瀏覽器可修改或刪除。</p>
+    <div id="memoTeam">
+      <div class="memoActions"><input id="teamDay" type="date" aria-label="留言日期"><button id="teamReload">更新</button></div>
+      <select id="teamDays" aria-label="有紀錄的日期"></select>
+      <div id="teamRows"></div>
+      <h3 id="teamHeading">新增留言</h3>
+      <label>填寫人姓名<input id="teamName" maxlength="40" required placeholder="請輸入姓名"></label>
+      <label>留言內容<textarea id="teamBody" rows="4" maxlength="1000" required placeholder="記下觀察、操作或待辦事項…"></textarea></label>
+      <label class="memoUpload">＋ 上傳圖片（選填，每則 1 張）<input id="teamFile" type="file" accept="image/*"></label>
+      <img id="teamPreview" hidden alt="留言照片預覽"><button id="clearTeamImage" hidden>移除圖片</button>
+      <div class="memoActions"><button id="teamSubmit">公開送出</button><button id="teamNew">取消</button></div>
+    </div>
+    <div role="status" id="teamStatus"></div>
+  </section>
+  <section id="localPane" hidden>
+  <div class="memoActions"><input id="memoDate" type="date" aria-label="備忘日期"><button id="memoToday">今天</button></div>
+  <textarea id="memoText" aria-label="留言內容" rows="6" placeholder="記下今天的生長觀察、換水時間或待辦事項…"></textarea>
+  <div class="memoActions"><button id="memoSave">儲存備忘錄</button><button id="memoDelete" hidden>刪除</button></div>
+  <div id="memoStatus" role="status"></div>
+  <small>每天一則，僅存在此瀏覽器。清除網站資料會移除所有備忘錄。</small>
+  <h3>我的備忘錄</h3><button id="shareLocal">帶入留言板草稿</button><div id="memoList"></div></section>
+</dialog>
+<dialog id="trendDialog" aria-labelledby="trendTitle">
+  <div class="photoBar"><h2 id="trendTitle">AI 分析與生長曲線</h2><button type="button" id="trendClose" aria-label="關閉生長曲線">×</button></div>
+  <div class="trendFilters">
+    <label>種植批次<select id="trendBatch"><option value="3">第三批 小白菜</option><option value="2">第二批 唐山萵苣</option><option value="1">第一批 小白菜</option></select></label>
+    <label>截至日期<input id="trendEnd" type="date" required></label>
+    <label>顯示期間<select id="trendSpan"><option value="7">7 天</option><option value="14" selected>14 天</option><option value="30">30 天</option></select></label>
+    <label>每組照片<select id="trendViews"><option value="2">兩張</option><option value="1">舊版一張</option><option value="4">舊版四張</option></select></label>
+  </div>
+  <div class="trendKey"><b>A 組</b><b>B 組</b><span id="trendRange"></span></div>
+  <p id="archiveNote" hidden></p><div id="trendTabs" role="group" aria-label="選擇影像指標"><button data-field="cover" aria-pressed="true">植株覆蓋率</button><button data-field="green" aria-pressed="false">綠色比</button><button data-field="yellow" aria-pressed="false">偏黃比</button></div>
+  <div id="growthPlot" class="plot"></div>
+  <div id="trendFocus" aria-live="polite"></div>
+  <div id="trendPhotos"></div>
+  <h3>每日補光 <small>控制板輸出 · 小時</small></h3>
+  <div id="lightPlot" class="plot"></div>
+  <p id="trendInfo" role="status"></p>
+  <p id="planNote"></p>
+  <details><summary>時數與曲線怎麼看</summary>
+    <p>日期採臺灣時間。點圖表查詢當天數據。AI 依各組同日最新一套照片估算，缺資料的日期留白。覆蓋率會受拍攝距離與光線影響。</p>
+    <p>每組任一燈條開啟即累計，四條同時亮 1 小時也只算 1 小時。僅計相隔 15 秒以內的連續回報。回報不完整時，時數可能偏低。此為塔架輸出時間，無法確認實際亮度、育苗盤受光量或補光因果。</p>
+  </details>
+  <button id="localAnalysis">單株分析與本機紀錄</button>
+  <div class="trendFooter"><h3>每日明細</h3><button id="trendCsv">下載 CSV</button></div>
+  <div class="trendScroll"><table><thead><tr><th>日期</th><th>A 組</th><th>B 組</th><th>A 燈時</th><th>B 燈時</th><th>回報時數</th></tr></thead><tbody id="trendRows"></tbody></table></div>
+</dialog>
+<dialog id="planDialog" aria-labelledby="planTitle">
+  <form id="planForm">
+    <h2 id="planTitle">補光排程</h2>
+    <label>控制方式<select id="planEnabled"><option value="0">手動逐條控制</option><option value="1">每天自動開關四條燈</option></select></label>
+    <div class="pair"><label>開燈<input id="planStart" type="time" required></label><label>關燈<input id="planStop" type="time" required></label></div>
+    <p id="planHours"></p>
+    <small>臺灣時間 · 儲存後即套用到實體燈，控制板上線時依當下時段執行。改回手動會維持當前輸出，請確認燈況。</small>
+    <label>回報代碼<input id="planCode" type="password" required autocomplete="off"></label>
+    <p id="planError" role="alert"></p>
+    <div class="pair"><button type="button" id="planCancel">取消</button><button class="primary" id="planSave">儲存排程</button></div>
+  </form>
+</dialog>
+<dialog id="lampDialog" aria-labelledby="lampTitle">
+  <form id="lampForm">
+    <h2 id="lampTitle">控制實體補光燈</h2>
+    <label>回報代碼<input id="lampCode" type="password" required autocomplete="off"></label>
+    <p id="lampError" role="alert"></p>
+    <div class="pair"><button type="button" id="cancelLamp">取消</button>
+      <button id="sendLamp" class="primary">確認送出</button></div>
+  </form>
+</dialog>
+<dialog id="calendar" aria-labelledby="calendarTitle">
+  <div class="calendarBar"><h2 id="calendarTitle">農民曆</h2>
+    <button id="lastPhoto" hidden>最近照片</button><button id="goToday">今天</button><button id="closeCalendar" aria-label="關閉農民曆">×</button>
+  </div>
+  <div class="calendarLayout">
+    <div>
+      <div class="batchNav" role="group" aria-label="種植批次">
+        <button id="batchOne" type="button" aria-pressed="false">第一批 · 小白菜</button>
+        <button id="batchTwo" type="button" aria-pressed="false">第二批 · 唐山萵苣</button>
+        <button id="batchThree" type="button" aria-pressed="false">第三批 · 小白菜育苗</button>
+      </div>
+      <div class="monthBar">
+        <button id="prevMonth" aria-label="上個月">‹</button>
+        <h3 id="monthTitle"></h3>
+        <button id="nextMonth" aria-label="下個月">›</button>
+      </div>
+      <div class="monthGrid weekdays" aria-hidden="true"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>
+      <div class="monthGrid" id="monthDays" role="group" aria-labelledby="monthTitle"></div>
+      <small id="photoLegend"></small>
+    </div>
+    <section class="dateInfo" aria-live="polite">
+      <p id="chosenDate"></p>
+      <section id="nursery" hidden>
+        <strong id="seedDay"></strong>
+        <p>12/27 播種 · 育苗海綿 · 目標 30 株</p>
+        <p id="seedSummary"></p>
+        <progress id="seedProgress" hidden aria-label="發芽率"></progress>
+        <details id="seedEdit">
+          <summary>填寫育苗紀錄</summary>
+          <form id="seedForm">
+            <label>實際播種總粒數<input id="sown" type="number" min="1" max="9999" required inputmode="numeric"></label>
+            <label>累計發芽粒數<input id="sprouts" type="number" min="0" inputmode="numeric" placeholder="尚未觀察請留空"></label>
+            <label>觀察階段<select id="seedStage"><option>播種</option><option>出芽</option><option>子葉</option><option>真葉</option><option>移植</option></select></label>
+            <label>回報代碼<input id="seedCode" type="password" autocomplete="off" required></label>
+            <small>紀錄公開顯示，重存會更新當天資料。</small>
+            <button id="seedSave" class="primary" type="submit">儲存育苗紀錄</button>
+          </form>
+        </details>
+        <p id="seedMessage" role="status"></p>
+      </section>
+      <div id="dayAlbum">
+        <section id="compareBox">
+          <h3>A、B 組生長比較</h3>
+          <button id="compareTrend">查看生長曲線與補光時數</button>
+          <small id="pairGuide"></small>
+          <div class="pair"><button id="uploadA">＋ A 組</button><button id="uploadB">＋ B 組</button></div>
+          <div id="pairThumbs"></div>
+          <div id="compareResult" role="status"></div>
+          <small>請固定光線、距離與角度。覆蓋率反映畫面中的葉片占比，無法單憑照片判定補光效果。</small>
+        </section>
+        <button id="addDaily" class="primary" type="button" aria-haspopup="dialog">＋ 新增每日照片</button>
+        <p id="dailyResult" role="status"></p>
+        <strong id="photoCount"></strong>
+        <div id="dayPhotos"></div>
+        <section id="dailyAI" hidden aria-live="polite" aria-atomic="true"></section>
+        <section id="cropContext" hidden aria-live="polite"></section>
+      </div>
+      <h3 id="chosenLunar"></h3>
+      <p id="chosenCycle"></p>
+      <p id="chosenTerm"></p>
+      <div class="custom"><b>宜</b><span id="favorable"></span></div>
+      <div class="custom avoid"><b>忌</b><span id="avoid"></span></div>
+      <small>臺灣時間 · 傳統宜忌僅供民俗參考</small>
+    </section>
+  </div>
+</dialog>
+<dialog id="dailyDialog" aria-labelledby="dailyTitle">
+  <div class="photoBar"><h2 id="dailyTitle">新增每日照片</h2><button type="button" id="dailyClose" aria-label="取消新增">×</button></div>
+  <label>照片日期<input id="dailyDate" type="date" min="1901-01-01" max="2100-12-31" required></label>
+  <div class="pair">
+    <button id="dailyCamera" type="button">拍照</button>
+    <button id="dailyLibrary" type="button">從相簿選取</button>
+  </div>
+  <input id="cameraFile" type="file" accept="image/*" capture="environment" hidden>
+  <input id="libraryFiles" type="file" accept="image/*" multiple hidden>
+  <small id="dailyLimit">一次可加 1～4 張，每張最多 15 MB。點縮圖上的 × 可移除。</small>
+  <small id="towerHint">第一批小白菜的歷史日期採用雙照分析。其他日期請拍齊左前、右前、左後、右後，同日滿 4 張不同的公開照片後自動分析。系統無法辨認方位。</small>
+  <small id="seedHint" hidden>從正上方拍一張，整盤入鏡、四邊對齊，避開綠色背景。每張最多 15 MB。</small>
+  <small id="pairHint" hidden></small>
+  <div id="dailyPreview"></div>
+  <section id="seedReview" hidden>
+    <label>實際播種總粒數<input id="seedTotal" type="number" min="1" max="9999" inputmode="numeric" placeholder="請填入實際粒數" required></label>
+    <label>辨識方式<select id="trayMode"><option value="auto">自動找苗</option><option value="grid">依穴位計算（每穴一粒）</option></select></label>
+    <div id="trayGrid" hidden><label>排數<input id="trayRows" type="number" min="1" max="50" value="5"></label><label>每排穴數<input id="trayCols" type="number" min="1" max="50" value="6"></label></div>
+    <canvas id="trayView" aria-label="幼苗辨識結果，點選照片可增減標記"></canvas>
+    <strong id="trayResult" role="status"></strong>
+    <p id="trayWarn"></p>
+    <small>點照片補標或移除。AI 只辨識可見綠芽，白色胚根、重疊葉片或同穴多苗需人工核對。</small>
+    <label>確認累計發芽粒數<input type="number" id="trayCount" min="0" inputmode="numeric" required></label>
+    <label>觀察階段<select id="trayStage"><option>播種</option><option>出芽</option><option>子葉</option><option>真葉</option></select></label>
+    <button id="trayReset" type="button">恢復 AI 估算</button>
+  </section>
+  <label>回報代碼<input id="dailyCode" type="password" required autocomplete="off" placeholder="與水質回報使用相同代碼"></label>
+  <p id="dailyPrivacy">上傳後所有訪客都能看到照片。請確認照片不含個人資料。如要私下記錄，請使用「AI 分析」的生長紀錄。</p>
+  <p id="dailyError" role="alert"></p>
+  <button id="dailySave" class="primary" type="button" disabled>公開上傳照片</button>
+</dialog>
+<dialog id="photoViewer" aria-labelledby="photoTitle">
+  <div class="photoBar">
+    <strong id="photoTitle"></strong>
+    <button id="photoClose" type="button" aria-label="關閉照片" autofocus>
+      <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5L19 19M19 5L5 19" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+  <img id="photoLarge" alt="">
+  <div class="monthBar"><button id="photoBack">‹ 上一張</button><button id="photoNext">下一張 ›</button></div>
+</dialog>
+<dialog id="entry" aria-labelledby="title">
+<form id="form">
+<h2 id="title">回報水質</h2><small>請依 WSensor EZ9902 顯示的讀值與單位填寫。</small>
+<label>量測時間<input type="datetime-local" name="measured_at" required></label>
+<label for="ecInput">電導度 EC</label><div class="pair">
+<input id="ecInput" name="ec" type="number" inputmode="decimal" min="0" step="any" required>
+<select name="ec_unit" aria-label="電導度單位"><option value="uS/cm">µS/cm</option><option value="mS/cm">mS/cm</option></select></div>
+<div class="pair"><label>水溫 °C<input name="water_temperature" type="number" inputmode="decimal" min="-20" max="100" step="any" required></label>
+<label>酸鹼值 pH<input name="ph" type="number" inputmode="decimal" min="0" max="14" step="any" required></label></div>
+<label>備註（選填）<input name="note" maxlength="200"></label>
+<label>回報代碼<input type="password" name="code" autocomplete="off" required></label>
+<small>可在主機 data/settings.json 查看 operator_code</small>
+<p role="alert" id="error"></p>
+<div class="pair"><button type="button" id="cancel">取消</button><button class="primary" id="save">儲存紀錄</button></div>
+</form>
+</dialog>
+</body></html>

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="512" height="512">
+  <title>養成蔗｜頭上長草的庶民</title>
+  <rect width="128" height="128" rx="30" fill="#07685c"/>
+  <g stroke="#123a35" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+    <path fill="#4bbd9a" d="M25 128Q28 106 49 99H79Q100 106 103 128"/>
+    <path fill="#ffdb91" d="M48 101L64 121 80 101"/>
+    <path fill="#fff2c9" d="M40 105L59 128H72L49 99ZM79 99L55 128H70L88 105Z"/>
+    <path fill="#123a35" d="M23 74Q15 32 64 30Q113 32 105 74Z"/>
+    <path fill="#ffca88" d="M27 71C13 65 10 89 30 88Q35 105 64 105T98 88C118 89 115 65 101 71L98 55H30Z"/>
+    <path fill="#123a35" d="M26 57L28 74Q41 70 47 57Q58 69 79 62L74 56Q88 71 100 72L102 55Z"/>
+    <path fill="#ffbf49" d="M99 51Q109 38 119 42Q118 54 104 56Q117 55 117 67Q106 67 99 59Z"/>
+    <path fill="#ffdf78" d="M22 51Q64 40 106 51L106 62Q64 52 22 62Z"/>
+    <path d="M56 88Q64 96 72 88" fill="none"/>
+  </g>
+  <g fill="#123a35"><ellipse cx="46" cy="77" rx="4.4" ry="5.6"/><ellipse cx="82" cy="77" rx="4.4" ry="5.6"/></g>
+  <g fill="#f38c61"><ellipse cx="36" cy="86" rx="6" ry="3.4"/><ellipse cx="92" cy="86" rx="6" ry="3.4"/></g>
+  <path fill="#b9f36a" d="M48 36L47 27H32Q26 27 26 21H45Q38 15 39 6Q55 6 56 21H72Q73 6 89 6Q90 15 83 21H102Q102 27 96 27H81L80 36H72V27H56V36Z"/>
+</svg>

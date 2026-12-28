@@ -1,0 +1,6 @@
+CREATE TABLE IF NOT EXISTS nursery (
+  day TEXT PRIMARY KEY,
+  sown INTEGER NOT NULL,
+  sprouts INTEGER,
+  stage TEXT NOT NULL
+);
