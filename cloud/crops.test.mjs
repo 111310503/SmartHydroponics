@@ -15,7 +15,8 @@ test('daily measurements use Taiwan midnight and exclude notes', async () => {
     },
     async batch([air,water]) {
       assert.match(air,/avg\(temperature\)/);
-      assert.match(water,/ORDER BY measured_at DESC,id DESC LIMIT 1/);
+      assert.match(water,/PARTITION BY tower ORDER BY measured_at DESC,id DESC/);
+      assert.match(water,/WHERE position=1/);
       return [{results:[{n:0,mean:null,peak:null}]},{results:[]}];
     }
   };
@@ -42,4 +43,22 @@ test('crop-specific interpretations with and without usable photos and readings'
   assert.match(await report(1,{yellow:.3}),/冬、夏兩類.*EC 低於參考範圍.*照片偏黃/);
   data={day:'2026-11-10',air:{n:0},water:null};
   assert.match(await report(1),/缺少當日實測/);
+});
+
+test('A/B water uses a single batch, rejects invalid pairs and converts EC independently',async()=>{
+  const batches=[];
+  const env={OPERATOR_CODE_HASH:Buffer.from(await crypto.subtle.digest('SHA-256',Buffer.from('test'))).toString('hex'),
+    DB:{prepare(sql){assert.match(sql,/INSERT INTO water.*tower/);return {bind:(...args)=>args};},
+        async batch(rows){batches.push(rows);return rows.map((_,i)=>({meta:{last_row_id:i+1}}));}}};
+  const a={tower:'A',ec:1.25,ec_unit:'mS/cm',ph:6,water_temperature:22,note:'one'};
+  const b={tower:'B',ec:950,ec_unit:'uS/cm',ph:6.5,water_temperature:23,note:'two'};
+  const send=(readings,code='test')=>worker.fetch(new Request('https://example.org/api/water',{method:'POST',
+    headers:{Authorization:'Bearer '+code},body:JSON.stringify({measured_at:'2025-01-01T08:00:00+08:00',readings})}),env);
+  assert.equal((await send([a,b],'wrong')).status,401);
+  for(const invalid of [[a,a],[a,{...b,ph:15}],[{...a,tower:'C'}],[]])assert.equal((await send(invalid)).status,400);
+  assert.equal(batches.length,0);
+  assert.equal((await send([a,b])).status,201);
+  assert.deepEqual(batches[0].map(row=>row.slice(1)),[[1250,22,6,'one','A'],[950,23,6.5,'two','B']]);
+  assert.equal((await send([b])).status,201);
+  assert.equal(batches[1].length,1);
 });

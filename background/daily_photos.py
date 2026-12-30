@@ -12,8 +12,42 @@ def readings(db, day):
     bounds = tuple(v.isoformat(timespec='milliseconds')+'+00:00' for v in (start, end))
     period = ' WHERE measured_at >= ? AND measured_at < ?'
     air = db.execute('SELECT count(*) AS n, avg(temperature) AS mean, max(temperature) AS peak FROM environment'+period, bounds).fetchone()
-    water = db.execute('SELECT measured_at,ec,ph FROM water'+period+' ORDER BY measured_at DESC,id DESC LIMIT 1', bounds).fetchone()
-    return dict(day=day, air=dict(air), water=dict(water) if water else None)
+    waters = latest_water(db, period, bounds)
+    return dict(day=day, air=dict(air), waters=waters, water=waters[0] if waters else None)
+
+
+def setup_water(db):
+    if not any(row[1] == 'tower' for row in db.execute('PRAGMA table_info(water)')):
+        db.execute("ALTER TABLE water ADD COLUMN tower TEXT CHECK(tower IN ('A','B'))")
+    db.execute("CREATE INDEX IF NOT EXISTS water_by_tower ON water(tower,measured_at DESC,id DESC)")
+
+
+def latest_water(db, period='', bounds=()):
+    fields = 'tower,measured_at,ec,water_temperature,ph' if period else '*'
+    return [dict(row) for row in db.execute(
+        'SELECT '+fields+' FROM (SELECT *,ROW_NUMBER() OVER (PARTITION BY tower ORDER BY measured_at DESC,id DESC) AS position FROM water'
+        + period + ') WHERE position=1 ORDER BY measured_at DESC,id DESC', bounds)]
+
+
+def water_entries(data, parse):
+    rows = data.get('readings', [data])
+    if not isinstance(rows, list) or len(rows) not in (1, 2):
+        raise ValueError('請選擇 A 塔或 B 塔')
+    values = []
+    seen = set()
+    for row in rows:
+        if not isinstance(row, dict) or row.get('tower') not in ('A', 'B') or row['tower'] in seen:
+            raise ValueError('每塔限一筆，請確認塔別')
+        seen.add(row['tower'])
+        values.append(parse({'measured_at': data.get('measured_at'), **row}) + (row['tower'],))
+    return values
+
+
+def water_filter(kind, tower):
+    if kind != 'water' or not tower:
+        return ''
+    return {'A': " WHERE tower='A'", 'B': " WHERE tower='B'", 'unknown': ' WHERE tower IS NULL'}.get(tower, ' WHERE 0')
+
 
 
 def setup(db):

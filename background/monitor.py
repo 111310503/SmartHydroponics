@@ -17,7 +17,7 @@ WEB = ROOT / 'frontend' / 'monitor'
 monitor = Blueprint('monitor', __name__)
 HEADERS = {
     'environment': ('溫度 °C', '相對溼度 %', '光線 ADC'),
-    'water': ('EC µS/cm', '水溫 °C', 'pH', '備註'),
+    'water': ('EC µS/cm', '水溫 °C', 'pH', '備註', '塔別'),
 }
 
 
@@ -33,6 +33,7 @@ def prepare_monitor():
         daily_photos.setup(db)
         for name in ('0000_monitor.sql', '0001_lamp.sql','0003_strips.sql','0004_light_plan.sql','0005_light_hours.sql'):
             db.executescript((ROOT / 'cloud/drizzle' / name).read_text(encoding='utf8'))
+        daily_photos.setup_water(db)
     return json.loads(path.read_text())
 
 
@@ -168,8 +169,10 @@ def save():
         return jsonify(error='請提供 JSON 物件'), 400
     try:
         if water:
-            values = parse_water(data)
-            sql = 'INSERT INTO water(measured_at,ec,water_temperature,ph,note) VALUES(?,?,?,?,?)'
+            entries = daily_photos.water_entries(data, parse_water)
+            with closing(get_connection()) as db, db:
+                ids = [db.execute('INSERT INTO water(measured_at,ec,water_temperature,ph,note,tower) VALUES(?,?,?,?,?,?)', v).lastrowid for v in entries]
+            return jsonify(id=ids[0], ids=ids), 201
         else:
             light = reading(data, 'light_raw', 0, 4095)
             if type(light) is not int:
@@ -189,6 +192,7 @@ def dashboard():
     result = {'server_time': timestamp(now)}
     with closing(get_connection()) as db:
         db.row_factory = sqlite3.Row
+        result['waters'] = daily_photos.latest_water(db)
         for table in HEADERS:
             row = db.execute(f'SELECT * FROM {table} ORDER BY measured_at DESC,id DESC LIMIT 1').fetchone()
             result[table] = dict(row) if row else None
@@ -212,7 +216,8 @@ def history():
         if 'day' in request.args:
             result = daily_photos.readings(db, request.args['day'])
             return jsonify(result) if result else (jsonify(error='日期無效'), 400)
-        sql = f'SELECT * FROM {kind} ORDER BY measured_at DESC,id DESC'
+        where = daily_photos.water_filter(kind, request.args.get('tower'))
+        sql = f'SELECT * FROM {kind}{where} ORDER BY measured_at DESC,id DESC'
         rows = db.execute(sql if export else sql + ' LIMIT 100').fetchall()
     if not export:
         return jsonify(records=[dict(row) for row in rows])
@@ -221,8 +226,10 @@ def history():
     writer.writerow(('量測時間 UTC', *HEADERS[kind]))
     for row in rows:
         values = list(row)[1:]
-        if kind == 'water' and values[-1].lstrip().startswith(('=', '+', '-', '@')):
-            values[-1] = "'" + values[-1]
+        if kind == 'water':
+            values[-1] = values[-1] or '未分塔'
+        if kind == 'water' and values[-2].lstrip().startswith(('=', '+', '-', '@')):
+            values[-2] = "'" + values[-2]
         writer.writerow(values)
     return Response(output.getvalue().encode('utf-8-sig'), mimetype='text/csv',
                     headers={'Content-Disposition': f'attachment; filename="{kind}.csv"'})

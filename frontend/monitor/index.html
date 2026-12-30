@@ -73,7 +73,10 @@
 <div class="grid" id="environment"></div>
 <div class="heading"><div><h2>水質量測</h2><small>WSensor EZ9902 · <span id="waterTime">尚未回報</span></small></div>
 <button class="primary" id="add">＋ 回報水質</button></div>
+<div class="waterHeading">A 塔 <small id="waterTimeA">尚未回報</small></div>
 <div class="grid" id="water"></div>
+<div class="waterHeading">B 塔 <small id="waterTimeB">尚未回報</small></div>
+<div class="grid" id="waterB"></div>
 </div>
 <section class="analysis">
 <div class="heading"><h2>AI 分析與生長曲線</h2></div>
@@ -126,7 +129,8 @@
 </div>
 <section id="records" hidden>
 <div class="heading"><h1>歷史紀錄</h1><a id="export" class="primary">匯出全部 CSV</a></div>
-<select id="kind" aria-label="紀錄類型"><option value="environment">環境感測</option><option value="water">水質量測</option></select>　<small>最新 100 筆</small>
+<select id="kind" aria-label="紀錄類型"><option value="environment">環境感測</option><option value="water">水質量測</option></select>
+<select id="towerFilter" hidden aria-label="水質塔別"><option value="">全部塔別</option><option value="A">A 塔</option><option value="B">B 塔</option><option value="unknown">未分塔</option></select>　<small>最新 100 筆</small>
 <div class="panel scroll"><table><thead></thead><tbody></tbody></table></div>
 </section>
 </main>
@@ -313,12 +317,21 @@
 <form id="form">
 <h2 id="title">回報水質</h2><small>請依 WSensor EZ9902 顯示的讀值與單位填寫。</small>
 <label>量測時間<input type="datetime-local" name="measured_at" required></label>
-<label for="ecInput">電導度 EC</label><div class="pair">
-<input id="ecInput" name="ec" type="number" inputmode="decimal" min="0" step="any" required>
-<select name="ec_unit" aria-label="電導度單位"><option value="uS/cm">µS/cm</option><option value="mS/cm">mS/cm</option></select></div>
-<div class="pair"><label>水溫 °C<input name="water_temperature" type="number" inputmode="decimal" min="-20" max="100" step="any" required></label>
-<label>酸鹼值 pH<input name="ph" type="number" inputmode="decimal" min="0" max="14" step="any" required></label></div>
-<label>備註（選填）<input name="note" maxlength="200"></label>
+<label>量測塔別<select id="towerChoice"><option value="AB">A、B 兩塔</option><option value="A">只填 A 塔</option><option value="B">只填 B 塔</option></select></label>
+<fieldset class="waterFields" id="fieldsA"><legend>A 塔</legend><label for="ecInputA">電導度 EC</label><div class="pair">
+<input id="ecInputA" name="A_ec" type="number" inputmode="decimal" min="0" step="any" required>
+<select name="A_ec_unit" aria-label="電導度單位"><option value="uS/cm">µS/cm</option><option value="mS/cm">mS/cm</option></select></div><output id="ecHintA"></output>
+<div class="pair"><label>水溫 °C<input name="A_water_temperature" type="number" inputmode="decimal" min="-20" max="100" step="any" required></label>
+<label>酸鹼值 pH<input name="A_ph" type="number" inputmode="decimal" min="0" max="14" step="any" required></label></div>
+<label>備註（選填）<input name="A_note" maxlength="200"></label>
+</fieldset>
+<fieldset class="waterFields" id="fieldsB"><legend>B 塔</legend><label for="ecInputB">電導度 EC</label><div class="pair">
+<input id="ecInputB" name="B_ec" type="number" inputmode="decimal" min="0" step="any" required>
+<select name="B_ec_unit" aria-label="電導度單位"><option value="uS/cm">µS/cm</option><option value="mS/cm">mS/cm</option></select></div><output id="ecHintB"></output>
+<div class="pair"><label>水溫 °C<input name="B_water_temperature" type="number" inputmode="decimal" min="-20" max="100" step="any" required></label>
+<label>酸鹼值 pH<input name="B_ph" type="number" inputmode="decimal" min="0" max="14" step="any" required></label></div>
+<label>備註（選填）<input name="B_note" maxlength="200"></label>
+</fieldset>
 <label>回報代碼<input type="password" name="code" autocomplete="off" required></label>
 <small>可在主機 data/settings.json 查看 operator_code</small>
 <p role="alert" id="error"></p>

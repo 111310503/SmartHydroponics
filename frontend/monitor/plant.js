@@ -263,11 +263,13 @@
         else if (air.mean<15 || air.mean>25) checks.push('平均氣溫落在冬、夏兩組適溫之外，請確認品種與溫度紀錄。');
         else checks.push('平均氣溫符合'+(air.mean===20?'冬、夏兩類':air.mean<20?'冬用':'夏用')+'品種的參考範圍。');
       } else lines.push('當天沒有氣溫紀錄。');
-      if (water) {
+      const samples=data.waters||(water?[water]:[]);
+      if(samples.length)for(const water of samples){
+        const tag=water.tower?water.tower+' 塔 ':'未分塔 ';
         const time=new Date(water.measured_at).toLocaleTimeString('zh-TW',{timeZone:'Asia/Taipei',hourCycle:'h23',hour:'2-digit',minute:'2-digit'});
-        lines.push('最後回報 '+time+'，EC '+water.ec+' µS/cm，pH '+water.ph+'。');
-        checks.push('EC '+compare(water.ec,crop.ec)+'。');
-        if (crop.ph.length===2) checks.push('pH '+compare(water.ph,crop.ph)+'。');
+        lines.push(tag+'最後回報 '+time+'，EC '+water.ec+' µS/cm，水溫 '+water.water_temperature+' °C，pH '+water.ph+'。');
+        checks.push(tag+'EC '+compare(water.ec,crop.ec)+'。');
+        if (crop.ph.length===2) checks.push(tag+'pH '+compare(water.ph,crop.ph)+'。');
       } else lines.push('當天沒有水質回報。');
       actual.textContent=lines.join(' ');
       finding.textContent=checks.join('') || '缺少當日實測，僅列栽培參考。';

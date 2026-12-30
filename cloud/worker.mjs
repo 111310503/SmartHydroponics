@@ -7,7 +7,7 @@ const types = {'/index.html':'text/html','/style.css':'text/css','/app.js':'text
 const error = (message, status = 400) => Response.json({error:message},{status});
 const columns = {
   environment: ['measured_at','temperature','humidity','light_raw'],
-  water: ['measured_at','ec','water_temperature','ph','note']
+  water: ['measured_at','ec','water_temperature','ph','note','tower']
 };
 
 async function authorize(request, expected) {
@@ -30,15 +30,26 @@ async function save(request, env, kind) {
   if (!data || typeof data !== 'object') return error('請提供 JSON 物件');
   let values;
   if (water) {
-    const time = Date.parse(data.measured_at);
-    const note = data.note ?? '';
-    const scale = data.ec_unit === 'uS/cm' ? 1 : data.ec_unit === 'mS/cm' ? 1000 : 0;
-    if (!Number.isFinite(time) || !/(Z|[+-]\d\d:\d\d)$/.test(data.measured_at) || time > Date.now()+300000)
-      return error('請確認量測時間與時區');
-    if (!scale || !number(data.ec,0,1000000/scale) || !number(data.water_temperature,-20,100)
-        || !number(data.ph,0,14) || typeof note !== 'string' || note.length > 200)
-      return error('請確認 EC、水溫、pH 和備註長度');
-    values = [new Date(time).toISOString(),data.ec*scale,data.water_temperature,data.ph,note.trim()];
+    const rows=data.readings??[data];
+    if(!Array.isArray(rows)||rows.length<1||rows.length>2)return error('請選擇 A 塔或 B 塔');
+    const seen=new Set(), statements=[];
+    for(const row of rows){
+      const tower=row?.tower;
+      if(!['A','B'].includes(tower)||seen.has(tower))return error('請確認塔別，每塔限一筆');
+      seen.add(tower);
+      const measured=row.measured_at??data.measured_at, time=Date.parse(measured);
+      const note=row.note??'';
+      const scale=row.ec_unit==='uS/cm'?1:row.ec_unit==='mS/cm'?1000:0;
+      if(!Number.isFinite(time)||!/(Z|[+-]\d\d:\d\d)$/.test(measured)||time>Date.now()+300000)
+        return error('請確認量測時間與時區');
+      if(!scale||!number(row.ec,0,1000000/scale)||!number(row.water_temperature,-20,100)
+          ||!number(row.ph,0,14)||typeof note!=='string'||note.length>200)
+        return error(tower+' 塔請確認 EC、水溫、pH 和備註長度');
+      statements.push(env.DB.prepare('INSERT INTO water(measured_at,ec,water_temperature,ph,note,tower) VALUES(?,?,?,?,?,?)')
+        .bind(new Date(time).toISOString(),row.ec*scale,row.water_temperature,row.ph,note.trim(),tower));
+    }
+    const ids=(await env.DB.batch(statements)).map(result=>result.meta.last_row_id);
+    return Response.json({id:ids[0],ids},{status:201});
   } else {
     if (!number(data.temperature,-50,100) || !number(data.humidity,0,100)
         || !Number.isInteger(data.light_raw) || !number(data.light_raw,0,4095))
@@ -161,22 +172,26 @@ async function lamp(request,env,device) {
   },{headers:{'Cache-Control':'no-store'}});
 }
 
+function latestWater(db,range=''){
+  const fields=range?'tower,measured_at,ec,water_temperature,ph':'id,tower,measured_at,ec,water_temperature,ph,note';
+  return db.prepare('SELECT '+fields+' FROM (SELECT *,ROW_NUMBER() OVER (PARTITION BY tower ORDER BY measured_at DESC,id DESC) AS position FROM water'+range+') WHERE position=1 ORDER BY measured_at DESC,id DESC');
+}
 async function dashboard(db) {
   const now = new Date();
   const [environment,water,trend] = await db.batch([
     db.prepare('SELECT * FROM environment ORDER BY measured_at DESC,id DESC LIMIT 1'),
-    db.prepare('SELECT * FROM water ORDER BY measured_at DESC,id DESC LIMIT 1'),
+    latestWater(db),
     db.prepare(`SELECT unixepoch(measured_at)/300*300 AS bucket,avg(temperature) AS temperature,
       avg(humidity) AS humidity,avg(light_raw) AS light_raw FROM environment
       WHERE measured_at >= ? GROUP BY bucket ORDER BY bucket`).bind(new Date(+now-86400000).toISOString())
   ]);
   return Response.json({server_time:now,environment:environment.results[0] ?? null,
-    water:water.results[0] ?? null,trend:trend.results},{headers:{'Cache-Control':'no-store'}});
+    waters:water.results,water:water.results[0] ?? null,trend:trend.results},{headers:{'Cache-Control':'no-store'}});
 }
 
 function csvLine(row, kind) {
   return columns[kind].map(key => {
-    let value = String(row[key]);
+    let value = String(row[key]??'未分塔');
     if (key === 'note' && /^[=+@-]/.test(value.trimStart())) value = "'" + value;
     return '"' + value.replaceAll('"','""') + '"';
   }).join(',')+'\r\n';
@@ -192,27 +207,30 @@ async function history(db, params) {
     const range = ' WHERE measured_at >= ? AND measured_at < ?';
     const [air,water] = await db.batch([
       db.prepare('SELECT count(*) AS n,avg(temperature) AS mean,max(temperature) AS peak FROM environment'+range).bind(...bounds),
-      db.prepare('SELECT measured_at,ec,ph FROM water'+range+' ORDER BY measured_at DESC,id DESC LIMIT 1').bind(...bounds)
+      latestWater(db,range).bind(...bounds)
     ]);
-    return Response.json({day,air:air.results[0],water:water.results[0]||null},{headers:{'Cache-Control':'no-store'}});
+    return Response.json({day,air:air.results[0],waters:water.results,water:water.results[0]||null},{headers:{'Cache-Control':'no-store'}});
   }
   const kind = params.get('kind') || 'environment';
   if (!Object.hasOwn(columns,kind)) return error('未知紀錄類型');
-  const sql = 'SELECT * FROM '+kind+' ORDER BY measured_at DESC,id DESC';
+  const tower=params.get('tower');
+  if(tower&&!['A','B','unknown'].includes(tower))return error('塔別無效');
+  const filter=kind!=='water'||!tower?'':tower==='unknown'?' WHERE tower IS NULL':tower==='A'?" WHERE tower='A'":" WHERE tower='B'";
+  const sql = 'SELECT id,'+columns[kind].join(',')+' FROM '+kind+filter+' ORDER BY measured_at DESC,id DESC';
   if (params.get('format') !== 'csv') {
     const rows = await db.prepare(sql+' LIMIT 100').all();
     return Response.json({records:rows.results},{headers:{'Cache-Control':'no-store'}});
   }
   const encoder = new TextEncoder();
-  const header = kind === 'water' ? 'EC µS/cm,水溫 °C,pH,備註' : '溫度 °C,相對溼度 %,光線 ADC';
+  const header = kind === 'water' ? 'EC µS/cm,水溫 °C,pH,備註,塔別' : '溫度 °C,相對溼度 %,光線 ADC';
   let last;
   const stream = new ReadableStream({
     start(controller) {
       controller.enqueue(encoder.encode('\uFEFF量測時間 UTC,'+header+'\r\n'));
     },
     async pull(controller) {
-      const query = last ? db.prepare('SELECT * FROM '+kind+
-        ' WHERE (measured_at,id)<(?,?) ORDER BY measured_at DESC,id DESC LIMIT 1000')
+      const query = last ? db.prepare('SELECT * FROM '+kind+filter+(filter?' AND ':' WHERE ')+
+        '(measured_at,id)<(?,?) ORDER BY measured_at DESC,id DESC LIMIT 1000')
         .bind(last.measured_at,last.id) : db.prepare(sql+' LIMIT 1000');
       const {results} = await query.all();
       controller.enqueue(encoder.encode(results.map(row => csvLine(row,kind)).join('')));

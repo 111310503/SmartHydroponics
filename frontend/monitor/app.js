@@ -18,6 +18,7 @@ for (const [group, items] of Object.entries(fields)) {
     <div>${label}<div><strong id="${key}">—</strong> <small>${unit}</small></div></div></article>`
   ).join('');
 }
+el('waterB').innerHTML=el('water').innerHTML.replaceAll('id="','id="B_');
 if (tablet) {
   document.body.classList.add('tablet');
   el('mode').href = '/';
@@ -52,7 +53,7 @@ async function getData(path, options = {}) {
 
 function showDashboard(data) {
   latest = data;
-  for (const group of Object.keys(fields)) {
+  for (const group of ['environment']) {
     for (const [key] of fields[group]) {
       el(key).textContent = data[group] ? formatNumber(data[group][key]) : '—';
     }
@@ -64,7 +65,13 @@ function showDashboard(data) {
     const stale = now - Date.parse(time) > 180000;
     el('envTime').textContent = (stale ? '逾 3 分鐘未回報 · ' : '最近回報 · ') + formatDate(time);
   } else el('envTime').textContent = '等待感測器回報';
-  el('waterTime').textContent = data.water ? formatDate(data.water.measured_at) : '尚未回報';
+  const waters=data.waters||(data.water?[data.water]:[]);
+  for(const tower of ['A','B']){
+    const water=waters.find(row=>row.tower===tower);
+    el('waterTime'+tower).textContent=water?formatDate(water.measured_at):'尚未回報';
+    for(const [key] of fields.water)el((tower==='A'?'':'B_')+key).textContent=water?formatNumber(water[key]):'—';
+  }
+  el('waterTime').textContent=waters.some(r=>!r.tower)?'未分塔舊資料請見歷史紀錄':'分塔量測';
   drawChart();
 }
 
@@ -130,7 +137,7 @@ function renderTable(kind, rows) {
   head.replaceChildren();
   body.replaceChildren();
   const titles = ['量測時間', ...fields[kind].map(([,label,unit]) => label+' ('+unit+')')];
-  if (kind === 'water') titles.push('備註');
+  if (kind === 'water') {titles.splice(1,0,'塔別');titles.push('備註');}
   const header = head.insertRow();
   for (const title of titles) {
     const th = document.createElement('th');
@@ -140,6 +147,7 @@ function renderTable(kind, rows) {
   for (const row of rows) {
     const tr = body.insertRow();
     tr.insertCell().textContent = formatDate(row.measured_at);
+    if(kind==='water')tr.insertCell().textContent=row.tower?row.tower+' 塔':'未分塔';
     for (const [key] of fields[kind]) tr.insertCell().textContent = formatNumber(row[key]);
     if (kind === 'water') tr.insertCell().textContent = row.note;
     Array.from(tr.cells).forEach((cell,i) => cell.dataset.label = titles[i]);
@@ -154,7 +162,8 @@ function renderTable(kind, rows) {
 async function refresh() {
   const id = ++request;
   const kind = el('kind').value;
-  const url = '/api/history?kind=' + kind;
+  el('towerFilter').hidden=kind!=='water';
+  const url = '/api/history?kind=' + kind+(kind==='water'?'&tower='+el('towerFilter').value:'');
   el('export').href = url + '&format=csv';
   try {
     const data = await getData(historyMode ? url : '/api/dashboard');
@@ -180,7 +189,7 @@ function switchView(records) {
 }
 el('overview').onclick = () => switchView(false);
 el('history').onclick = () => switchView(true);
-el('kind').onchange = () => {
+el('towerFilter').onchange=el('kind').onchange = () => {
   document.querySelector('thead').replaceChildren();
   document.querySelector('tbody').replaceChildren();
   refresh();
@@ -188,19 +197,43 @@ el('kind').onchange = () => {
 el('metric').onchange = drawChart;
 window.addEventListener('resize',drawChart);
 const form = el('form');
+function setupWater(){
+  for(const tower of ['A','B']){
+    const set=el('fields'+tower),ec=el('ecInput'+tower),unit=form.elements[tower+'_ec_unit'];
+    set.disabled=set.hidden=!el('towerChoice').value.includes(tower);
+    let scale=unit.value==='mS/cm'?1000:1;
+    function hint(){
+      ec.max=String(1000000/scale);
+      el('ecHint'+tower).textContent=ec.value&&ec.validity.valid?'換算後 '+formatNumber(ec.valueAsNumber*scale)+' µS/cm':'1 mS/cm 等於 1,000 µS/cm';
+    }
+    ec.oninput=hint;
+    unit.onchange=()=>{
+      const next=unit.value==='mS/cm'?1000:1;
+      if(ec.value)ec.value=String(Number((ec.valueAsNumber*scale/next).toPrecision(15)));
+      scale=next;hint();
+    };
+    hint();
+  }
+}
+el('towerChoice').onchange=setupWater;
+el('entry').oncancel=e=>{if(el('save').disabled)e.preventDefault();};
+el('entry').onclose=()=>{form.reset();setupWater();};
 el('add').onclick = () => {
   const now = new Date();
   form.elements.measured_at.value = new Date(now-now.getTimezoneOffset()*60000).toISOString().slice(0,16);
   el('error').textContent = '';
-  el('entry').showModal();
+  setupWater();el('entry').showModal();el('entry').scrollTop=0;
 };
 el('cancel').onclick = () => el('entry').close();
 form.onsubmit = async event => {
   event.preventDefault();
-  const {code,...body} = Object.fromEntries(new FormData(form));
-  for (const [key] of fields.water) body[key] = Number(body[key]);
-  body.measured_at = new Date(body.measured_at).toISOString();
-  el('save').disabled = true;
+  const input=new FormData(form),code=input.get('code');
+  const readings=[...el('towerChoice').value].map(tower=>{
+    const read=key=>input.get(tower+'_'+key);
+    return {tower,ec:Number(read('ec')),ec_unit:read('ec_unit'),water_temperature:Number(read('water_temperature')),ph:Number(read('ph')),note:read('note')};
+  });
+  const body={measured_at:new Date(input.get('measured_at')).toISOString(),readings};
+  el('cancel').disabled = el('save').disabled = true;
   try {
     await getData('/api/water',{
       method:'POST',
@@ -210,12 +243,12 @@ form.onsubmit = async event => {
     form.reset();
     el('entry').close();
     await refresh();
-    el('notice').textContent = '已儲存水質紀錄，可在歷史紀錄查看。';
+    el('notice').textContent = '已儲存 '+readings.map(r=>r.tower+' 塔').join('、')+' 水質紀錄。';
   } catch (error) {
     el('error').textContent = error instanceof TypeError || error.name === 'AbortError'
       ? '無法確認是否已儲存，請先檢查歷史紀錄。' : error.message;
   } finally {
-    el('save').disabled = false;
+    el('cancel').disabled = el('save').disabled = false;
   }
 };
 function phoneActive(view) {

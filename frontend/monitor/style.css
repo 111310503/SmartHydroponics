@@ -467,3 +467,15 @@ h2{font-size:18px}
 #teamPane #teamFile{border:0;padding:4px;font-size:14px}
 #teamStatus{position:sticky;bottom:0;background:white;padding:8px 0;font-weight:600}
 #teamSubmit{flex:1}
+
+.waterHeading{display:flex;align-items:center;gap:12px;font-weight:700;margin:14px 0 6px;color:#075851}
+.waterHeading small{font-size:13px;font-weight:400;color:#526961}
+#entry{max-height:92dvh;overflow:auto;overscroll-behavior:contain}
+.waterFields{min-width:0;margin:16px 0;padding:12px;border:1px solid #add7c8;border-radius:14px;background:#f3faf7}
+.waterFields legend{font-weight:700;color:#075851;padding:0 8px}
+#fieldsB{background:#f6f5fc;border-color:#cec5ef}
+#fieldsB legend{color:#694aad}
+.waterFields output{display:block;font-size:13px;color:#376457;margin:6px 0}
+.waterFields input,.waterFields select{min-width:0;width:100%;box-sizing:border-box}
+#towerFilter[hidden],.waterFields[hidden]{display:none}
+#waterB article:last-child svg{color:#7853b7;background:#f1eafd}
